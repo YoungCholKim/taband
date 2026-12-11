@@ -23,7 +23,9 @@
       "home.empty": "아직 곡이 없습니다.",
       "method.auto": "자동", "method.demucs": "고품질 (Demucs)", "method.hpss": "빠름 (기본 분리기)",
       "engine.demucs": "Demucs 사용 가능 — 드럼·베이스·기타·피아노·보컬을 고품질로 분리합니다.",
-      "engine.none": "Demucs가 설치되지 않아 기본 분리기를 사용합니다 (드럼·베이스·나머지만, 품질 낮음). 서버 PC에서 `pip install demucs` 후 다시 실행하면 품질이 크게 좋아집니다.",
+      "engine.extra": "채보 엔진:",
+      "engine.install": "`python install_engines.py`로 오픈소스 채보 엔진(Beat This!, Basic Pitch, tuttut)을 설치하면 악보 정확도가 올라갑니다.",
+      "engine.none": "Demucs가 설치되지 않아 기본 분리기를 사용합니다 (드럼·베이스·나머지만, 품질 낮음). 서버 PC에서 `python install_engines.py` 후 다시 실행하면 품질이 크게 좋아집니다.",
       "progress.note": "곡 길이와 컴퓨터 성능에 따라 수십 초~수 분 걸립니다. 이 화면을 닫아도 처리는 계속됩니다.",
       "progress.upload": "업로드 중",
       "player.follow": "자동 스크롤", "player.editTab": "내 악보 넣기 / 편집", "player.download": ".tab 받기",
@@ -56,7 +58,9 @@
       "home.empty": "No songs yet.",
       "method.auto": "Auto", "method.demucs": "High quality (Demucs)", "method.hpss": "Fast (built-in)",
       "engine.demucs": "Demucs available — high-quality drums / bass / guitar / piano / vocals.",
-      "engine.none": "Demucs is not installed, so the built-in splitter is used (drums / bass / rest only, rough). Run `pip install demucs` on the server PC for much better results.",
+      "engine.extra": "Transcription engines:",
+      "engine.install": "Run `python install_engines.py` to add the open-source transcription engines (Beat This!, Basic Pitch, tuttut) for better tabs.",
+      "engine.none": "Demucs is not installed, so the built-in splitter is used (drums / bass / rest only, rough). Run `python install_engines.py` on the server PC for much better results.",
       "progress.note": "Takes from tens of seconds to a few minutes depending on song length and computer. You can close this screen; processing continues.",
       "progress.upload": "Uploading",
       "player.follow": "Follow", "player.editTab": "Use my tab / edit", "player.download": "Download .tab",
@@ -202,7 +206,11 @@
     try {
       health = await api("/api/health");
     } catch { health = { demucs: false }; }
-    $("#engineNote").textContent = health.demucs ? t("engine.demucs") : t("engine.none");
+    const eng = health.engines || {};
+    const names = [["beat_this", "Beat This!"], ["basic_pitch", "Basic Pitch"], ["tuttut", "tuttut"]]
+      .filter(([k]) => eng[k]).map(([, n]) => n);
+    $("#engineNote").textContent = (health.demucs ? t("engine.demucs") : t("engine.none")) + " "
+      + (names.length ? t("engine.extra") + " " + names.join(" · ") : t("engine.install"));
     document.querySelector('[data-method="demucs"]').disabled = !health.demucs;
     if (!health.demucs && NEEDS_DEMUCS.has(chosenInstrument)) chosenInstrument = "bass";
     renderInstrumentChips();

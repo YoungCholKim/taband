@@ -7,10 +7,8 @@ scipy>=1.10
 librosa>=0.10
 soundfile>=0.12   # needs libsndfile >= 1.1 for MP3 (bundled in the PyPI wheels)
 
-# Recommended: high-quality stem separation (drums/bass/guitar/piano/vocals/other).
-# Installs PyTorch (~1 GB). Without it a rough built-in splitter is used.
-#   pip install demucs
-# Optional: polyphonic guitar transcription
-#   pip install basic-pitch
+# Optional open-source AI engines (recommended). Install them with:
+#   python install_engines.py
+# Demucs (stems), Beat This! (beats/bar lines), Basic Pitch (chords), tuttut (fingering).
 # Optional: native desktop window for desktop.py
 #   pip install pywebview

@@ -252,10 +252,12 @@ def get_tab(job_id, instrument):
         data, sr = sf.read(wav, dtype="float32", always_2d=True)
         data = data.T
         steps = meta["grid"]["step_times"]
+        bars = meta["grid"].get("measure_starts")
         if kind == "drums":
-            tab, engine = transcribe.transcribe_drums(data, sr, steps)
+            tab, engine = transcribe.transcribe_drums(data, sr, steps, measure_starts=bars)
         else:
-            tab, engine = transcribe.transcribe_pitched(kind, data, sr, steps, wav_path=wav)
+            tab, engine = transcribe.transcribe_pitched(kind, data, sr, steps, wav_path=wav,
+                                                         instrument=instrument, measure_starts=bars)
         doc = {
             "instrument": instrument,
             "stem": stem,

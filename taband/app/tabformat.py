@@ -155,11 +155,12 @@ def parse_tab(text):
     }
 
 
-def build_tab(kind, events, total_steps, steps_per_measure=16):
+def build_tab(kind, events, total_steps, steps_per_measure=16, measure_starts=None):
     """Build the structured tab from transcribed events.
 
     ``events`` for string instruments: list of (step, string_name, fret)
     ``events`` for drums: list of (step, track_name, char)
+    ``measure_starts``: bar lines from detected downbeats; default every 16 steps.
     """
     if kind == "bass":
         names = BASS_STRINGS
@@ -170,7 +171,11 @@ def build_tab(kind, events, total_steps, steps_per_measure=16):
         names = [n for n in DRUM_ORDER if n in used] or ["HH", "SD", "BD"]
 
     total = max(total_steps, 1)
-    total = ((total + steps_per_measure - 1) // steps_per_measure) * steps_per_measure
+    if measure_starts:
+        measure_starts = sorted({int(m) for m in measure_starts if 0 <= m < total} | {0})
+    else:
+        total = ((total + steps_per_measure - 1) // steps_per_measure) * steps_per_measure
+        measure_starts = list(range(0, total, steps_per_measure))
     grid = {n: [None] * total for n in names}
     busy_until = {n: 0 for n in names}
     for step, name, val in sorted(events):
@@ -183,7 +188,7 @@ def build_tab(kind, events, total_steps, steps_per_measure=16):
     return {
         "kind": kind,
         "total_steps": total,
-        "measure_starts": list(range(0, total, steps_per_measure)),
+        "measure_starts": measure_starts,
         "tracks": tracks,
     }
 

@@ -20,10 +20,21 @@ Python 3.9 이상과 [ffmpeg](https://ffmpeg.org/)(MP3 외 형식·Demucs용)를
 
 ```bash
 pip install -r requirements-web.txt   # 기본 (FastAPI, librosa 등)
-pip install demucs                    # 권장: 고품질 분리 (PyTorch 포함, 약 1GB)
+python install_engines.py             # 권장: 오픈소스 AI 엔진 (PyTorch 포함, 1~2GB)
 pip install pywebview                 # 선택: 데스크탑 전용 창
-pip install basic-pitch               # 선택: 기타 화음(다성) 채보
 ```
+
+### 오픈소스 채보 엔진
+`python install_engines.py` 한 번으로 아래 엔진을 설치합니다. 없으면 각각 내장 방식으로 자동 대체됩니다.
+
+| 엔진 | 역할 | 라이선스 | 없을 때 |
+|---|---|---|---|
+| [Demucs](https://github.com/facebookresearch/demucs) | 악기 분리 (6트랙) | MIT | 내장 분리기 (3트랙) |
+| [Beat This!](https://github.com/CPJKU/beat_this) | 박자·마디 시작 검출 → 정확한 마디선, 3/4·6/8 지원 | MIT | librosa (4/4 가정) |
+| [Basic Pitch](https://github.com/spotify/basic-pitch) | 기타·건반 화음(다성) 채보 | Apache-2.0 | pYIN (단음만) |
+| [tuttut](https://github.com/natecdr/tuttut) | 실제로 치기 편한 줄·프렛 선택 (HMM) | MIT | 내장 손 위치 탐색 |
+
+베이스는 테스트에서 Basic Pitch보다 pYIN이 더 정확해서 pYIN을 씁니다. 드럼은 대역별 onset 검출(내장)을 씁니다. 공개된 ADTOF 드럼 모델은 라이선스가 명시되지 않아 넣지 않았습니다.
 
 ### 실행
 | 어디서 | 명령 | 설명 |
@@ -31,7 +42,7 @@ pip install basic-pitch               # 선택: 기타 화음(다성) 채보
 | 데스크탑 | `python desktop.py` (Windows: `run_desktop.bat`) | 전용 창으로 실행. pywebview가 없으면 브라우저로 엽니다. |
 | 웹 브라우저 | `python serve.py --open` (Windows: `run_web.bat`, macOS/Linux: `./run_web.sh`) | http://127.0.0.1:8000 |
 | 휴대폰 · 태블릿 | PC에서 `python serve.py --lan` | 같은 Wi-Fi의 휴대폰에서 화면에 표시되는 `http://192.168.x.x:8000` 주소로 접속 |
-| 서버 배포 | `docker build --build-arg WITH_DEMUCS=1 -t taband . && docker run -p 8000:8000 -v taband-data:/data taband` | HTTPS 리버스 프록시 뒤에 두면 어디서나 접속 가능 |
+| 서버 배포 | `docker build --build-arg WITH_AI=1 -t taband . && docker run -p 8000:8000 -v taband-data:/data taband` | HTTPS 리버스 프록시 뒤에 두면 어디서나 접속 가능 |
 
 **휴대폰에 앱처럼 설치하기**: HTTPS 주소(또는 PC의 localhost)로 접속한 뒤 브라우저 메뉴에서 "홈 화면에 추가"를 누르세요 (Android Chrome, iOS Safari). 음원 분리는 무거운 작업이라 PC나 서버에서 처리하고, 휴대폰은 재생과 악보 보기를 담당합니다.
 
@@ -45,7 +56,7 @@ pip install basic-pitch               # 선택: 기타 화음(다성) 채보
 
 ### 참고 / 한계
 - 자동 채보는 연습용 초안입니다. 베이스처럼 한 음씩 연주하는 파트는 꽤 정확하고, 기타 화음·드럼은 대략적입니다.
-- 마디 시작(1박)은 곡의 시작과 저음 강세로 추정합니다. 어긋나면 내 악보의 시작 위치로 맞추세요.
+- 마디선은 Beat This!가 설치돼 있으면 모델이 검출한 다운비트를 쓰고, 없으면 곡의 시작과 저음 강세로 추정합니다(4/4 가정). 어긋나면 내 악보의 시작 위치로 맞추세요.
 - 업로드한 곡과 분리 결과는 `data/jobs/` 에 저장됩니다 (`TABAND_DATA` 환경 변수로 위치 변경). 저작권이 있는 음원은 개인 연습 용도로만 사용하세요.
 - 환경 변수: `TABAND_DEMUCS_MODEL`(기본 `htdemucs_6s`), `TABAND_DEVICE`(`cpu`/`cuda`/`mps`), `TABAND_MAX_UPLOAD_MB`(기본 80).
 

@@ -20,10 +20,21 @@ Python 3.9+ and [ffmpeg](https://ffmpeg.org/) (for non-MP3 formats and Demucs), 
 
 ```bash
 pip install -r requirements-web.txt   # core (FastAPI, librosa, ...)
-pip install demucs                    # recommended: high-quality separation (pulls PyTorch, ~1 GB)
+python install_engines.py             # recommended: open-source AI engines (pulls PyTorch, 1-2 GB)
 pip install pywebview                 # optional: native desktop window
-pip install basic-pitch               # optional: polyphonic guitar transcription
 ```
+
+### Open-source transcription engines
+`python install_engines.py` installs these; each falls back to a built-in method when missing.
+
+| Engine | Job | Licence | Fallback |
+|---|---|---|---|
+| [Demucs](https://github.com/facebookresearch/demucs) | stem separation (6 stems) | MIT | built-in splitter (3 stems) |
+| [Beat This!](https://github.com/CPJKU/beat_this) | beats + downbeats → real bar lines, 3/4 and 6/8 | MIT | librosa (assumes 4/4) |
+| [Basic Pitch](https://github.com/spotify/basic-pitch) | polyphonic notes (guitar/keys chords) | Apache-2.0 | pYIN (single notes) |
+| [tuttut](https://github.com/natecdr/tuttut) | playable string/fret choice (HMM) | MIT | built-in hand-position search |
+
+Bass uses pYIN because it beat Basic Pitch on single-note lines in our tests. Drums use the built-in band-onset detector; the public ADTOF drum model was left out because it has no stated licence.
 
 ### Run
 | Where | Command | Notes |
@@ -31,7 +42,7 @@ pip install basic-pitch               # optional: polyphonic guitar transcriptio
 | Desktop | `python desktop.py` (Windows: `run_desktop.bat`) | Native window; falls back to the browser without pywebview. |
 | Web browser | `python serve.py --open` (Windows: `run_web.bat`, macOS/Linux: `./run_web.sh`) | http://127.0.0.1:8000 |
 | Phone / tablet | `python serve.py --lan` on your PC | Open the printed `http://192.168.x.x:8000` on a phone on the same Wi-Fi |
-| Server | `docker build --build-arg WITH_DEMUCS=1 -t taband . && docker run -p 8000:8000 -v taband-data:/data taband` | Put it behind an HTTPS reverse proxy to use it anywhere |
+| Server | `docker build --build-arg WITH_AI=1 -t taband . && docker run -p 8000:8000 -v taband-data:/data taband` | Put it behind an HTTPS reverse proxy to use it anywhere |
 
 **Install on a phone like an app**: open the HTTPS address (or localhost) and choose "Add to Home Screen" (Android Chrome, iOS Safari). Separation is heavy, so it runs on the PC/server; the phone plays audio and shows the tab.
 
@@ -45,7 +56,7 @@ Keys: `Space` play/pause, `←`/`→` ±5 s, `L` A–B loop.
 
 ### Notes / limits
 - Auto transcription is a practice draft: fairly accurate for single-note lines such as bass, rough for guitar chords and drums.
-- The downbeat is guessed from the song's first entry and low-end accents; shift your own tab's start if needed.
+- Bar lines come from Beat This!'s detected downbeats when installed; otherwise they are guessed from the song's first entry and low-end accents (assuming 4/4). Shift your own tab's start if needed.
 - Uploads and stems are stored in `data/jobs/` (change with `TABAND_DATA`). Use copyrighted recordings for personal practice only.
 - Environment variables: `TABAND_DEMUCS_MODEL` (default `htdemucs_6s`), `TABAND_DEVICE` (`cpu`/`cuda`/`mps`), `TABAND_MAX_UPLOAD_MB` (default 80).
 

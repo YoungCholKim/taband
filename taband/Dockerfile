@@ -1,11 +1,13 @@
-# TaBand server image. Build with Demucs:  docker build --build-arg WITH_DEMUCS=1 -t taband .
+# TaBand server image. With the AI engines (Demucs, Beat This!, Basic Pitch, tuttut):
+#   docker build --build-arg WITH_AI=1 -t taband .
 FROM python:3.12-slim
-ARG WITH_DEMUCS=0
+ARG WITH_AI=0
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfile1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements-web.txt .
+COPY install_engines.py .
 RUN pip install --no-cache-dir -r requirements-web.txt \
- && if [ "$WITH_DEMUCS" = "1" ]; then pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir demucs; fi
+ && if [ "$WITH_AI" = "1" ]; then pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu && PIP_NO_CACHE_DIR=1 python install_engines.py; fi
 COPY . .
 ENV TABAND_DATA=/data
 VOLUME /data

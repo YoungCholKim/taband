@@ -3,7 +3,6 @@
 Run with ``python serve.py`` (see README).
 """
 
-import importlib.util
 import os
 import tempfile
 from contextlib import asynccontextmanager
@@ -14,7 +13,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import jobs, separation
+from . import jobs, separation, transcribe
 
 WEB_DIR = os.path.join(jobs.BASE_DIR, "web")
 MAX_UPLOAD_MB = int(os.environ.get("TABAND_MAX_UPLOAD_MB", "80"))
@@ -46,7 +45,7 @@ def health():
         "ok": True,
         "demucs": separation.demucs_available(),
         "demucs_model": separation.DEMUCS_MODEL,
-        "basic_pitch": importlib.util.find_spec("basic_pitch") is not None,
+        "engines": transcribe.available_engines(),
         "instruments": list(jobs.INSTRUMENTS),
     }
 
