@@ -98,7 +98,7 @@ button:focus-visible, .btn:focus-visible, .drop:focus-visible { outline: 2px sol
 .field legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { border-radius: 999px; padding: 6px 14px; min-height: 36px; }
-.chip.on { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.chip.on, .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: transparent; }
 
 .joblist { list-style: none; padding: 0; margin: 0; }
 .joblist li {
@@ -187,3 +187,15 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
   .player { padding-bottom: 250px; }
   .toast { bottom: 270px; }
 }
+
+/* recording */
+.rec .recdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--error); vertical-align: middle; }
+.rec.on { background: var(--error); color: #fff; border-color: var(--error); }
+.rec.on .recdot { background: #fff; animation: recblink 1s steps(2, start) infinite; }
+@keyframes recblink { to { visibility: hidden; } }
+.takes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 60vh; overflow: auto; }
+.takes li { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 6px; }
+.takes .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.takes .head input { font: inherit; font-weight: 600; color: inherit; background: transparent; border: 0; border-bottom: 1px dashed var(--line); padding: 2px 0; min-width: 0; flex: 1 1 140px; }
+.takes audio { width: 100%; height: 36px; }
+.takes .acts { display: flex; gap: 6px; flex-wrap: wrap; }

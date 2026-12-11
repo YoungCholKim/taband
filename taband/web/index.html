@@ -92,6 +92,7 @@
       <label class="toggle"><input id="followChk" type="checkbox" checked> <span data-i18n="player.follow">자동 스크롤</span></label>
       <button id="editTabBtn" class="ghost small" type="button" data-i18n="player.editTab">내 악보 넣기 / 편집</button>
       <a id="downloadTab" class="ghost small btn" download data-i18n="player.download">.tab 받기</a>
+      <button id="takesBtn" class="ghost small" type="button"><span data-i18n="rec.list">녹음 목록</span> <span id="takesCount" class="muted"></span></button>
     </section>
 
     <section id="tabView" class="tabview" aria-live="off"></section>
@@ -107,6 +108,7 @@
         <button id="playBtn" class="primary round big" type="button" aria-label="Play">▶</button>
         <button id="fwdBtn" class="ghost round" type="button" aria-label="Forward 5s">⟳</button>
         <button id="loopBtn" class="ghost small" type="button" title="A-B loop">A–B</button>
+        <button id="recBtn" class="ghost small rec" type="button" aria-pressed="false"><span class="recdot" aria-hidden="true"></span> <span id="recLabel" data-i18n="rec.start">녹음</span></button>
         <label class="ctl">
           <span data-i18n="player.speed">속도</span>
           <select id="speedSel">
@@ -144,6 +146,18 @@
         <button id="resetTabBtn" class="ghost small" type="button" data-i18n="edit.reset">자동 채보로 되돌리기</button>
         <button value="cancel" class="ghost small" data-i18n="edit.cancel">취소</button>
         <button id="saveTabBtn" class="primary small" type="button" data-i18n="edit.save">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="takesDialog">
+    <form method="dialog" class="dialog">
+      <h3 data-i18n="rec.title">내 녹음</h3>
+      <p class="muted small" data-i18n="rec.help">녹음 버튼을 누르면 반주가 나오면서 마이크로 내 연주를 녹음합니다. 멈추면 자동으로 저장됩니다. 이어폰을 쓰면 반주가 마이크에 들어가지 않아 깔끔합니다.</p>
+      <ul id="takesList" class="takes"></ul>
+      <p id="takesEmpty" class="muted" data-i18n="rec.empty">아직 녹음이 없습니다.</p>
+      <div class="row end">
+        <button value="close" class="ghost small" data-i18n="rec.close">닫기</button>
       </div>
     </form>
   </dialog>
