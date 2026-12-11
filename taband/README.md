@@ -1,10 +1,61 @@
-# TaBand - ASCII Drum & Bass Tab Player for Guitarists
+# TaBand - Play along with the band, minus your part
 
 [English](README.md) | [한국어](README.ko.md)
 
+**Give it an MP3 → it splits the song into instruments → mutes the one you play and plays the rest → shows your part as tab.**
+Runs in a web browser, on phones (PWA) and on the desktop (native window). The original ASCII tab CLI player (`main.py`) is still included.
+
+## Play-along app (web · mobile · desktop)
+
+### Features
+- **Stem separation** with [Demucs](https://github.com/facebookresearch/demucs) when installed: drums / bass / guitar / piano / vocals / other. Without it a built-in splitter is used (drums / bass / rest, rough).
+- **Mute your part**: plays everything except the instrument you pick. The "My part" slider can blend the original part back in as a guide.
+- **Automatic tab**: bass (4-string), guitar (6-string) and drum tabs on a 16th-note grid that follows the detected beat; a cursor tracks playback.
+- **Practice tools**: speed 50–125% (pitch preserved), A–B loop, click the tab to seek, auto-scroll, switch parts while playing.
+- **Bring your own tab**: auto transcription is approximate — paste or load your own tab and nudge the sync with ◀ ▶. Download any tab as a `.tab` file.
+- Korean / English UI, dark mode, phone layout.
+
+### Install
+Python 3.9+ and [ffmpeg](https://ffmpeg.org/) (for non-MP3 formats and Demucs), then:
+
+```bash
+pip install -r requirements-web.txt   # core (FastAPI, librosa, ...)
+pip install demucs                    # recommended: high-quality separation (pulls PyTorch, ~1 GB)
+pip install pywebview                 # optional: native desktop window
+pip install basic-pitch               # optional: polyphonic guitar transcription
+```
+
+### Run
+| Where | Command | Notes |
+|---|---|---|
+| Desktop | `python desktop.py` (Windows: `run_desktop.bat`) | Native window; falls back to the browser without pywebview. |
+| Web browser | `python serve.py --open` (Windows: `run_web.bat`, macOS/Linux: `./run_web.sh`) | http://127.0.0.1:8000 |
+| Phone / tablet | `python serve.py --lan` on your PC | Open the printed `http://192.168.x.x:8000` on a phone on the same Wi-Fi |
+| Server | `docker build --build-arg WITH_DEMUCS=1 -t taband . && docker run -p 8000:8000 -v taband-data:/data taband` | Put it behind an HTTPS reverse proxy to use it anywhere |
+
+**Install on a phone like an app**: open the HTTPS address (or localhost) and choose "Add to Home Screen" (Android Chrome, iOS Safari). Separation is heavy, so it runs on the PC/server; the phone plays audio and shows the tab.
+
+### How to use
+1. Drop an MP3, choose the instrument you play, press **Separate & make tab**.
+2. When processing finishes the player opens. Press ▶: the band plays without your instrument and a cursor moves over the tab.
+3. Switch parts any time with the instrument buttons (separation runs only once).
+4. If the tab is off, use **Use my tab / edit** to paste your own.
+
+Keys: `Space` play/pause, `←`/`→` ±5 s, `L` A–B loop.
+
+### Notes / limits
+- Auto transcription is a practice draft: fairly accurate for single-note lines such as bass, rough for guitar chords and drums.
+- The downbeat is guessed from the song's first entry and low-end accents; shift your own tab's start if needed.
+- Uploads and stems are stored in `data/jobs/` (change with `TABAND_DATA`). Use copyrighted recordings for personal practice only.
+- Environment variables: `TABAND_DEMUCS_MODEL` (default `htdemucs_6s`), `TABAND_DEVICE` (`cpu`/`cuda`/`mps`), `TABAND_MAX_UPLOAD_MB` (default 80).
+
+---
+
+## Classic CLI tab player (ASCII Drum & Bass Tab Player)
+
 A Python-based CLI application that reads raw ASCII text tabs and perfectly plays them back using low-latency audio. Synthesizes concurrent drum and 4-string bass guitar tracks dynamically with full support for precise tempo control, repeat multipliers, and custom sample kits.
 
-## Features
+### Features
 - **Concurrent Drum & Bass Synthesis**: Plays back multi-track ASCII tabs simultaneously.
 - **Auto-Generated Instruments**: Synthesizes 100 actual bass pitches (4 strings x 25 frets) and default drum sounds on the fly if you don't have samples.
 - **Complex Tab Parsing**: Supports chaining multiple horizontal measures (`|...|...|`), custom time signatures (like 5/4), and repeat multipliers (e.g. `x4`).
@@ -12,7 +63,7 @@ A Python-based CLI application that reads raw ASCII text tabs and perfectly play
 - **Interactive Menu**: Easily select target `.tab` files, BPM, and Drum/Bass mixing volumes.
 - **Custom Drum Kit Auto-Standardization**: Automatically parses and standardizes downloaded third-party sample packs.
 
-## Installation
+### Installation
 
 1. **Prerequisites**: Ensure you have Python 3.9+ installed.
 2. **Install Requirements**:
@@ -21,7 +72,7 @@ A Python-based CLI application that reads raw ASCII text tabs and perfectly play
    ```
    *(Only `pygame` is required for low-latency multi-channel audio synthesis).*
 
-## Usage
+### Usage
 
 Simply run the provided batch script or the Python main file:
 
@@ -37,23 +88,23 @@ The application will launch an interactive menu prompting you to:
 3. Set your target BPM.
 4. Set the audio mix between Drums and Bass.
 
-## Writing Tabs
+### Writing Tabs
 
 Tabs are placed inside the `tabs/` directory. The parser evaluates the horizontal text alignment, so spaces padding fret numbers maintain strict 16th-note timing.
 
-### Drum Tracks
+#### Drum Tracks
 Common supported abbreviations: `HH` (Hi-Hat), `SD` (Snare Drum), `BD` (Bass Drum), `CC` (Crash), `RC` (Ride), `T1/2/3` (Toms).
 - `x` or `o`: Standard hit
 - `-`: Rest
 
 Note: On Hi-Hat tracks (`HH`), an `o` is automatically parsed as an Open Hi-Hat.
 
-### Bass Tracks
+#### Bass Tracks
 Supported strings: `G`, `D`, `A`, `E`.
 - `0`-`24`: Fret number to generate exact pitch.
 - `s`: Appended to a fret (e.g., `5s`) toggles slap bass tone.
 
-### Structure
+#### Structure
 Use `|` to separate measures, and append `xN` to the end of a line to repeat it `N` times.
 
 **Example `tabs/my_song.tab`**:
@@ -68,7 +119,7 @@ A |----------------|7-7-7-7-7-7-7-7-|
 E |0-0-0-0-0-0-0-0-|----------------|
 ```
 
-## Using Third-Party Drum Kits
+### Using Third-Party Drum Kits
 
 You can use downloaded acoustic/electronic sample packs instead of the synthesized defaults.
 Due to licensing, these are not included in the repository.

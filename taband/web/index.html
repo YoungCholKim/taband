@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TaBand</title>
+  <meta name="description" content="Mute your part, play along with the band, read the tab.">
+  <meta name="theme-color" content="#14161c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/"><img src="icons/icon.svg" alt="" width="28" height="28"><span>TaBand</span></a>
+    <nav>
+      <a href="#/" data-i18n="nav.library">라이브러리</a>
+      <button id="langBtn" class="ghost small" type="button" aria-label="Language">EN</button>
+    </nav>
+  </header>
+
+  <!-- Home: upload + library -->
+  <main id="view-home" class="view">
+    <section class="card upload">
+      <h1 data-i18n="home.title">내 파트만 빼고 밴드와 합주하기</h1>
+      <p class="muted" data-i18n="home.subtitle">MP3를 올리면 악기별로 분리해서, 내가 연주할 악기만 묵음 처리하고 나머지 반주를 들려주며 내 파트를 TAB 악보로 보여줍니다.</p>
+
+      <label id="drop" class="drop" tabindex="0">
+        <input id="fileInput" type="file" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a" hidden>
+        <span class="drop-icon" aria-hidden="true">♪</span>
+        <span id="dropLabel" data-i18n="home.drop">MP3 파일을 끌어다 놓거나 눌러서 선택</span>
+      </label>
+
+      <fieldset class="field">
+        <legend data-i18n="home.instrument">내가 연주할 악기</legend>
+        <div class="chips" id="instrumentChips"></div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend data-i18n="home.method">분리 방식</legend>
+        <div class="chips" id="methodChips">
+          <button type="button" class="chip on" data-method="auto" data-i18n="method.auto">자동</button>
+          <button type="button" class="chip" data-method="demucs" data-i18n="method.demucs">고품질 (Demucs)</button>
+          <button type="button" class="chip" data-method="hpss" data-i18n="method.hpss">빠름 (기본 분리기)</button>
+        </div>
+        <p id="engineNote" class="muted small"></p>
+      </fieldset>
+
+      <button id="startBtn" class="primary big" type="button" disabled data-i18n="home.start">분리 &amp; 악보 만들기</button>
+      <p id="uploadError" class="error" role="alert"></p>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="home.library">내 곡</h2>
+      <ul id="jobList" class="joblist"></ul>
+      <p id="emptyLib" class="muted" data-i18n="home.empty">아직 곡이 없습니다.</p>
+    </section>
+  </main>
+
+  <!-- Processing -->
+  <main id="view-progress" class="view" hidden>
+    <section class="card center">
+      <h2 id="progTitle"></h2>
+      <div class="progress"><div id="progBar"></div></div>
+      <p id="progMsg" class="muted"></p>
+      <p class="muted small" data-i18n="progress.note">곡 길이와 컴퓨터 성능에 따라 수십 초~수 분 걸립니다. 이 화면을 닫아도 처리는 계속됩니다.</p>
+    </section>
+  </main>
+
+  <!-- Player -->
+  <main id="view-player" class="view player" hidden>
+    <section class="songbar">
+      <div class="songinfo">
+        <h2 id="songTitle"></h2>
+        <p class="muted small" id="songMeta"></p>
+      </div>
+      <div class="chips" id="partChips" role="radiogroup" aria-label="My part"></div>
+    </section>
+
+    <section class="tabtools">
+      <span id="tabSource" class="badge"></span>
+      <span id="offsetCtl" class="offset" hidden>
+        <button id="offMinus" class="ghost small" type="button" aria-label="Tab earlier">◀</button>
+        <span id="offVal" class="small"></span>
+        <button id="offPlus" class="ghost small" type="button" aria-label="Tab later">▶</button>
+      </span>
+      <div class="spacer"></div>
+      <label class="toggle"><input id="followChk" type="checkbox" checked> <span data-i18n="player.follow">자동 스크롤</span></label>
+      <button id="editTabBtn" class="ghost small" type="button" data-i18n="player.editTab">내 악보 넣기 / 편집</button>
+      <a id="downloadTab" class="ghost small btn" download data-i18n="player.download">.tab 받기</a>
+    </section>
+
+    <section id="tabView" class="tabview" aria-live="off"></section>
+
+    <footer class="transport">
+      <div class="seekrow">
+        <span id="curTime" class="time">0:00</span>
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+        <span id="durTime" class="time">0:00</span>
+      </div>
+      <div class="controls">
+        <button id="backBtn" class="ghost round" type="button" aria-label="Back 5s">⟲</button>
+        <button id="playBtn" class="primary round big" type="button" aria-label="Play">▶</button>
+        <button id="fwdBtn" class="ghost round" type="button" aria-label="Forward 5s">⟳</button>
+        <button id="loopBtn" class="ghost small" type="button" title="A-B loop">A–B</button>
+        <label class="ctl">
+          <span data-i18n="player.speed">속도</span>
+          <select id="speedSel">
+            <option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option>
+            <option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>100%</option>
+            <option value="1.1">110%</option><option value="1.25">125%</option>
+          </select>
+        </label>
+      </div>
+      <div class="mixrow">
+        <label class="ctl grow">
+          <span data-i18n="player.band">반주</span>
+          <input id="backVol" type="range" min="0" max="1" step="0.01" value="1">
+        </label>
+        <label class="ctl grow">
+          <span><span data-i18n="player.mine">내 파트</span> <small id="guideState" class="muted"></small></span>
+          <input id="guideVol" type="range" min="0" max="1" step="0.01" value="0">
+        </label>
+      </div>
+    </footer>
+  </main>
+
+  <dialog id="tabDialog">
+    <form method="dialog" class="dialog">
+      <h3 data-i18n="edit.title">내 TAB 악보 사용하기</h3>
+      <p class="muted small" data-i18n="edit.help">자동 채보는 대략적입니다. 가지고 있는 TAB을 붙여넣거나 .tab/.txt 파일을 불러오세요. 한 글자 = 16분음표 한 칸입니다.</p>
+      <textarea id="tabText" spellcheck="false" rows="14"></textarea>
+      <div class="row">
+        <label class="ghost small btn"><input id="tabFile" type="file" accept=".tab,.txt,text/plain" hidden><span data-i18n="edit.load">파일 불러오기</span></label>
+        <label class="ctl"><span data-i18n="edit.offset">시작 위치(칸)</span> <input id="offsetInput" type="number" step="1" value="0"></label>
+      </div>
+      <p class="muted small" data-i18n="edit.offsetHelp">악보가 음악보다 늦거나 빠르면 시작 위치를 조절하세요 (4칸 = 1박, 16칸 = 1마디). 재생 화면에서 ◀ ▶ 로도 조절할 수 있습니다.</p>
+      <p id="tabError" class="error" role="alert"></p>
+      <div class="row end">
+        <button id="resetTabBtn" class="ghost small" type="button" data-i18n="edit.reset">자동 채보로 되돌리기</button>
+        <button value="cancel" class="ghost small" data-i18n="edit.cancel">취소</button>
+        <button id="saveTabBtn" class="primary small" type="button" data-i18n="edit.save">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <audio id="backingAudio" preload="auto" playsinline></audio>
+  <audio id="guideAudio" preload="auto" playsinline></audio>
+
+  <script src="app.js"></script>
+</body>
+</html>

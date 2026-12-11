@@ -1,0 +1,305 @@
+"""Song processing jobs stored on disk under ``data/jobs/<id>/``.
+
+Layout of a job folder::
+
+    meta.json              status, stems, beat grid
+    input.<ext>            the uploaded song
+    stems/<name>.wav       separated stems (analysis copies)
+    audio/backing_<name>.mp3   everything except <name>  (what you play along to)
+    audio/stem_<name>.mp3      <name> alone              (optional guide track)
+    audio/original.mp3
+    tabs/<instrument>.json     transcribed or user-supplied tab
+"""
+
+import json
+import os
+import queue
+import shutil
+import threading
+import time
+import traceback
+import uuid
+
+import numpy as np
+
+from . import separation, transcribe
+from .tabformat import parse_tab, to_text
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.environ.get("TABAND_DATA", os.path.join(BASE_DIR, "data"))
+JOBS_DIR = os.path.join(DATA_DIR, "jobs")
+
+# instrument the user plays -> (preferred stem, fallback stem, tab kind)
+INSTRUMENTS = {
+    "bass": ("bass", None, "bass"),
+    "guitar": ("guitar", "other", "guitar"),
+    "drums": ("drums", None, "drums"),
+    "piano": ("piano", "other", "guitar"),
+    "vocals": ("vocals", None, "guitar"),
+    "other": ("other", None, "guitar"),
+}
+
+AUDIO_EXT = "mp3"
+
+
+def _now():
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def job_dir(job_id):
+    if not job_id or any(c not in "0123456789abcdef" for c in job_id):
+        raise KeyError(job_id)
+    return os.path.join(JOBS_DIR, job_id)
+
+
+def read_meta(job_id):
+    path = os.path.join(job_dir(job_id), "meta.json")
+    if not os.path.exists(path):
+        raise KeyError(job_id)
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def write_meta(job_id, meta):
+    path = os.path.join(job_dir(job_id), "meta.json")
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def list_jobs():
+    if not os.path.isdir(JOBS_DIR):
+        return []
+    out = []
+    for jid in os.listdir(JOBS_DIR):
+        try:
+            m = read_meta(jid)
+        except (KeyError, ValueError, OSError):
+            continue
+        out.append({k: m.get(k) for k in ("id", "title", "status", "created", "instrument", "progress")})
+    return sorted(out, key=lambda m: m["created"] or "", reverse=True)
+
+
+def delete_job(job_id):
+    shutil.rmtree(job_dir(job_id), ignore_errors=True)
+
+
+def stem_for(meta, instrument):
+    if instrument not in INSTRUMENTS:
+        raise ValueError(f"unknown instrument {instrument}")
+    pref, fallback, kind = INSTRUMENTS[instrument]
+    stems = meta.get("stems", [])
+    if pref in stems:
+        return pref, kind
+    if fallback and fallback in stems:
+        return fallback, kind
+    raise ValueError(f"'{instrument}' is not available with separator {meta.get('method')}")
+
+
+def available_instruments(meta):
+    out = []
+    for name in INSTRUMENTS:
+        try:
+            stem, kind = stem_for(meta, name)
+            out.append({"name": name, "stem": stem, "tab_kind": kind})
+        except ValueError:
+            pass
+    return out
+
+
+# ------------------------------------------------------------------- processing
+class Worker:
+    def __init__(self):
+        self.q = queue.Queue()
+        self.locks = {}
+        self.locks_guard = threading.Lock()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def lock(self, key):
+        with self.locks_guard:
+            return self.locks.setdefault(key, threading.Lock())
+
+    def submit(self, src_path, filename, instrument, method="auto"):
+        job_id = uuid.uuid4().hex[:16]
+        d = job_dir(job_id)
+        os.makedirs(d)
+        ext = os.path.splitext(filename)[1].lower() or ".mp3"
+        dst = os.path.join(d, "input" + ext)
+        shutil.move(src_path, dst)
+        meta = {
+            "id": job_id,
+            "title": os.path.splitext(os.path.basename(filename))[0],
+            "created": _now(),
+            "instrument": instrument,
+            "status": "queued",
+            "progress": 0.0,
+            "message": "Waiting in queue",
+            "input": os.path.basename(dst),
+            "method_requested": method,
+        }
+        write_meta(job_id, meta)
+        self.q.put(job_id)
+        return job_id
+
+    def resume_pending(self):
+        for j in list_jobs():
+            if j["status"] in ("queued", "processing"):
+                self.q.put(j["id"])
+
+    def _run(self):
+        while True:
+            job_id = self.q.get()
+            try:
+                process_job(job_id)
+            except Exception:  # recorded in meta by process_job
+                traceback.print_exc()
+
+
+def _update(job_id, **kw):
+    meta = read_meta(job_id)
+    meta.update(kw)
+    write_meta(job_id, meta)
+    return meta
+
+
+def _write_audio(path, data, sr):
+    import soundfile as sf
+
+    if AUDIO_EXT == "mp3":
+        sf.write(path, data.T, sr, format="MP3")
+    else:
+        sf.write(path, data.T, sr, subtype="PCM_16")
+
+
+def process_job(job_id):
+    import soundfile as sf
+
+    d = job_dir(job_id)
+    meta = _update(job_id, status="processing", progress=0.01, message="Starting")
+
+    def progress(p, msg):
+        kw = {"message": msg}
+        if p is not None:
+            kw["progress"] = round(p, 3)
+        _update(job_id, **kw)
+
+    try:
+        src = os.path.join(d, meta["input"])
+        stems, sr, method = separation.separate(src, d, progress, meta.get("method_requested", "auto"))
+        progress(0.7, "Saving stems")
+        os.makedirs(os.path.join(d, "stems"), exist_ok=True)
+        os.makedirs(os.path.join(d, "audio"), exist_ok=True)
+        length = min(s.shape[1] for s in stems.values())
+        stems = {k: v[:, :length] for k, v in stems.items()}
+        mix = sum(stems.values())
+
+        backings = {name: mix - s for name, s in stems.items()}
+        peak = max([float(np.max(np.abs(mix)))] + [float(np.max(np.abs(b))) for b in backings.values()])
+        gain = 0.98 / peak if peak > 0.98 else 1.0
+
+        for name, s in stems.items():
+            sf.write(os.path.join(d, "stems", name + ".wav"), s.T, sr, subtype="PCM_16")
+            _write_audio(os.path.join(d, "audio", f"stem_{name}.{AUDIO_EXT}"), s * gain, sr)
+            _write_audio(os.path.join(d, "audio", f"backing_{name}.{AUDIO_EXT}"), backings[name] * gain, sr)
+        _write_audio(os.path.join(d, "audio", f"original.{AUDIO_EXT}"), mix * gain, sr)
+
+        progress(0.8, "Detecting beats")
+        low = [(stems[n], sr) for n in ("drums", "bass") if n in stems]
+        grid = transcribe.beat_grid(mix, sr, low_stems=low)
+        meta = _update(job_id, stems=sorted(stems), sr=sr, method=method, grid=grid,
+                       audio_ext=AUDIO_EXT)
+
+        progress(0.85, "Transcribing tab")
+        try:
+            get_tab(job_id, meta["instrument"])
+        except ValueError as exc:  # instrument not separable with this method
+            progress(None, str(exc))
+        _update(job_id, status="done", progress=1.0, message="Ready")
+    except Exception as exc:
+        traceback.print_exc()
+        _update(job_id, status="error", message=f"{type(exc).__name__}: {exc}")
+        raise
+
+
+# ------------------------------------------------------------------------- tabs
+def _tab_path(job_id, instrument, custom=False):
+    return os.path.join(job_dir(job_id), "tabs", instrument + (".custom" if custom else "") + ".json")
+
+
+def _load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def get_tab(job_id, instrument):
+    """The user's tab if they supplied one, otherwise the (cached) auto transcription."""
+    meta = read_meta(job_id)
+    stem, kind = stem_for(meta, instrument)
+    custom = _tab_path(job_id, instrument, custom=True)
+    if os.path.exists(custom):
+        return _load_json(custom)
+    path = _tab_path(job_id, instrument)
+    if os.path.exists(path):
+        return _load_json(path)
+
+    import soundfile as sf
+
+    with WORKER.lock(f"{job_id}:{instrument}"):
+        if os.path.exists(path):
+            return _load_json(path)
+        wav = os.path.join(job_dir(job_id), "stems", stem + ".wav")
+        data, sr = sf.read(wav, dtype="float32", always_2d=True)
+        data = data.T
+        steps = meta["grid"]["step_times"]
+        if kind == "drums":
+            tab, engine = transcribe.transcribe_drums(data, sr, steps)
+        else:
+            tab, engine = transcribe.transcribe_pitched(kind, data, sr, steps, wav_path=wav)
+        doc = {
+            "instrument": instrument,
+            "stem": stem,
+            "source": "auto",
+            "engine": engine,
+            "offset_steps": 0,
+            "tab": tab,
+            "text": to_text(tab),
+        }
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+        return doc
+
+
+def set_custom_tab(job_id, instrument, text, offset_steps=0):
+    meta = read_meta(job_id)
+    stem, _ = stem_for(meta, instrument)
+    tab = parse_tab(text)
+    if not tab["tracks"] or tab["total_steps"] == 0:
+        raise ValueError("No tab lines found. Lines look like: G|--3--5--|")
+    doc = {
+        "instrument": instrument,
+        "stem": stem,
+        "source": "custom",
+        "engine": "user",
+        "offset_steps": int(offset_steps),
+        "tab": tab,
+        "text": text,
+    }
+    path = _tab_path(job_id, instrument, custom=True)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f)
+    return doc
+
+
+def reset_tab(job_id, instrument):
+    stem_for(read_meta(job_id), instrument)  # validates the instrument
+    try:
+        os.remove(_tab_path(job_id, instrument, custom=True))
+    except FileNotFoundError:
+        pass
+    return get_tab(job_id, instrument)
+
+
+WORKER = Worker()

@@ -3,3 +3,5 @@ __pycache__/
 Drum Kits/
 drumkits/
 .DS_Store
+data/
+.venv/
