@@ -160,6 +160,15 @@ def reset_tab(job_id: str, instrument: str):
         raise HTTPException(400, str(exc))
 
 
+@app.get("/api/jobs/{job_id}/chords")
+def get_chords(job_id: str):
+    _ready(job_id)
+    try:
+        return jobs.get_chords(job_id)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(422, str(exc))
+
+
 @app.get("/api/jobs/{job_id}/tabtext/{instrument}", response_class=PlainTextResponse)
 def download_tab(job_id: str, instrument: str):
     _ready(job_id)

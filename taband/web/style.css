@@ -12,13 +12,32 @@
   --tab-text: #2a2d34;
   --tab-dash: #b4b6ad;
   --error: #c4272b;
+  --rec: #e0302b;
   --radius: 12px;
   --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", Roboto, sans-serif;
   color-scheme: light;
 }
+/* Dark theme: follows the system unless the user picked one with the theme button. */
+:root[data-theme="dark"] {
+  --bg: #14161c;
+  --surface: #1d2028;
+  --surface-2: #262a34;
+  --text: #e9e9e4;
+  --muted: #9a9ea8;
+  --line: #333844;
+  --accent: #ff7040;
+  --accent-text: #14161c;
+  --cursor: rgba(255, 112, 64, 0.2);
+  --note-now: #ff8a5c;
+  --tab-text: #e2e2dc;
+  --tab-dash: #4c5260;
+  --error: #ff6b6b;
+  --rec: #ff5a52;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #14161c;
     --surface: #1d2028;
     --surface-2: #262a34;
@@ -32,6 +51,7 @@
     --tab-text: #e2e2dc;
     --tab-dash: #4c5260;
     --error: #ff6b6b;
+    --rec: #ff5a52;
     color-scheme: dark;
   }
 }
@@ -133,7 +153,14 @@ button:focus-visible, .btn:focus-visible, .drop:focus-visible { outline: 2px sol
 }
 .tabview .empty { padding: 32px 8px; text-align: center; color: var(--muted); }
 .system { position: relative; margin: 4px 0 18px; cursor: pointer; }
+.system .tabpart { position: relative; }
 .system .mnum { position: absolute; top: -2px; font: 10px var(--mono); color: var(--muted); }
+.system .staff { position: relative; z-index: 1; margin: 6px 0 2px; overflow: visible; }
+.system .staff svg { overflow: visible; display: block; }
+.system .chordrow { position: relative; z-index: 1; height: 1.45em; font: 700 15px/1.45 var(--sans); }
+.system .chordrow .chord { position: absolute; top: 0; color: var(--accent); white-space: nowrap; }
+.system .chordrow .chord.carried { opacity: 0.55; }
+.system .chordrow .chord.tight { top: -0.9em; font-size: 12px; }
 .system pre {
   margin: 0; padding-top: 10px; font: 15px/1.35 var(--mono); color: var(--tab-dash);
   white-space: pre; position: relative; z-index: 1;
@@ -142,10 +169,10 @@ button:focus-visible, .btn:focus-visible, .drop:focus-visible { outline: 2px sol
 .system pre b.now { color: var(--note-now); }
 .system pre i { font-style: normal; color: var(--tab-text); }
 .system .cursor {
-  position: absolute; top: 10px; bottom: 0; width: 1ch; background: var(--cursor);
+  position: absolute; top: 0; bottom: 0; width: 1ch; background: var(--cursor);
   border-radius: 3px; z-index: 0; transition: left 0.05s linear; font: 15px/1.35 var(--mono);
 }
-.system .loopband { position: absolute; top: 10px; bottom: 0; background: rgba(120, 160, 255, 0.14); z-index: 0; font: 15px/1.35 var(--mono); }
+.system .loopband { position: absolute; top: 0; bottom: 0; background: rgba(120, 160, 255, 0.14); z-index: 0; font: 15px/1.35 var(--mono); }
 
 .transport {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -194,10 +221,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 }
 
 /* recording */
-.rec .recdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--error); vertical-align: middle; }
-.rec.on { background: var(--error); color: #fff; border-color: var(--error); }
-.rec.on .recdot { background: #fff; animation: recblink 1s steps(2, start) infinite; }
-@keyframes recblink { to { visibility: hidden; } }
+.rec .recdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); opacity: 0.7; vertical-align: middle; transition: background 0.2s; }
+.rec.waiting .recdot { background: #f0a030; opacity: 1; animation: recpulse 1.2s ease-in-out infinite; }
+.rec.on { color: var(--rec); border-color: var(--rec); }
+.rec.on .recdot { background: var(--rec); opacity: 1; box-shadow: 0 0 6px var(--rec); animation: recpulse 1s ease-in-out infinite; }
+@keyframes recpulse { 50% { opacity: 0.2; box-shadow: none; } }
 .takes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 60vh; overflow: auto; }
 .takes li { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 6px; }
 .takes .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }

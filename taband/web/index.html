@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>try { var th = JSON.parse(localStorage.getItem("taband.theme")); if (th) document.documentElement.dataset.theme = th; } catch (e) {}</script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,6 +20,7 @@
     <a class="brand" href="#/"><img src="icons/icon.svg" alt="" width="28" height="28"><span>TaBand</span></a>
     <nav>
       <a href="#/" data-i18n="nav.library">라이브러리</a>
+      <button id="themeBtn" class="ghost small" type="button" aria-label="Dark / light mode">☾</button>
       <button id="langBtn" class="ghost small" type="button" aria-label="Language">EN</button>
     </nav>
   </header>
@@ -87,6 +89,8 @@
         <button id="offPlus" class="ghost small" type="button" aria-label="Tab later">▶</button>
       </span>
       <div class="spacer"></div>
+      <label class="toggle"><input id="chordChk" type="checkbox" checked> <span data-i18n="player.chords">코드</span></label>
+      <label class="toggle"><input id="staffChk" type="checkbox"> <span data-i18n="player.staff">오선보</span></label>
       <label class="toggle"><input id="followChk" type="checkbox" checked> <span data-i18n="player.follow">자동 스크롤</span></label>
       <button id="editTabBtn" class="ghost small" type="button" data-i18n="player.editTab">내 악보 넣기 / 편집</button>
       <a id="downloadTab" class="ghost small btn" download data-i18n="player.download">.tab 받기</a>

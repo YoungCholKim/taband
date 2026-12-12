@@ -37,7 +37,9 @@
       "stage.Demucs failed": "Demucs 실패 — 기본 분리기로 대신 분리 중",
       "stage.Rendering stems": "반주 트랙 만드는 중", "stage.Saving stems": "트랙 저장 중",
       "stage.Detecting beats": "박자·마디 찾는 중", "stage.Transcribing tab": "TAB 악보 만드는 중",
+      "stage.Finding chords": "코드(C, G …) 찾는 중",
       "stage.Ready": "완료",
+      "player.chords": "코드", "player.staff": "오선보",
       "player.follow": "자동 스크롤", "player.editTab": "내 악보 넣기 / 편집", "player.download": ".tab 받기",
       "player.speed": "속도", "player.band": "반주", "player.mine": "내 파트",
       "player.muted": "(묵음)", "player.guide": "(가이드)",
@@ -56,7 +58,8 @@
       "saved": "저장했습니다",
       "tooBig": "파일이 너무 큽니다 ({size} MB, 최대 {max} MB). 서버를 `python serve.py --max-upload-mb 2048`처럼 더 큰 값으로 다시 실행하거나, 곡을 MP3로 변환해서 올려 주세요.",
       "needsDemucs": "Demucs 필요",
-      "rec.start": "녹음", "rec.stop": "녹음 중", "rec.list": "녹음 목록", "rec.title": "내 녹음",
+      "theme.dark": "다크 모드", "theme.light": "라이트 모드",
+      "rec.start": "녹음", "rec.stop": "녹음 중", "rec.waiting": "마이크 허용 대기", "rec.allow": "브라우저 창에 뜬 마이크 권한 요청에서 '허용'을 눌러 주세요.", "rec.list": "녹음 목록", "rec.title": "내 녹음",
       "rec.help": "녹음 버튼을 누르면 반주가 나오면서 마이크로 내 연주를 녹음합니다. 멈추면 자동으로 저장됩니다. 이어폰을 쓰면 반주가 마이크에 들어가지 않아 깔끔합니다.",
       "rec.empty": "아직 녹음이 없습니다.", "rec.close": "닫기", "rec.take": "녹음",
       "rec.mix": "반주와 함께", "rec.mic": "내 연주만", "rec.dlMix": "받기 (반주 포함)", "rec.dlMic": "받기 (내 연주만)",
@@ -87,6 +90,7 @@
       "progress.cancel": "Cancel",
       "progress.sent": "Uploaded — the server is starting",
       "progress.opening": "Done! Opening the player…",
+      "player.chords": "Chords", "player.staff": "Notation",
       "player.follow": "Follow", "player.editTab": "Use my tab / edit", "player.download": "Download .tab",
       "player.speed": "Speed", "player.band": "Band", "player.mine": "My part",
       "player.muted": "(muted)", "player.guide": "(guide)",
@@ -105,7 +109,8 @@
       "saved": "Saved",
       "tooBig": "File too large ({size} MB, limit {max} MB). Restart the server with a bigger limit, e.g. `python serve.py --max-upload-mb 2048`, or convert the song to MP3.",
       "needsDemucs": "needs Demucs",
-      "rec.start": "Record", "rec.stop": "Recording", "rec.list": "Takes", "rec.title": "My takes",
+      "theme.dark": "Dark mode", "theme.light": "Light mode",
+      "rec.start": "Record", "rec.stop": "Recording", "rec.waiting": "Waiting for mic", "rec.allow": "Click 'Allow' on the browser's microphone prompt.", "rec.list": "Takes", "rec.title": "My takes",
       "rec.help": "Press Record to play the band and record yourself through the microphone. Stopping saves the take. Use headphones so the band doesn't leak into the mic.",
       "rec.empty": "No takes yet.", "rec.close": "Close", "rec.take": "Take",
       "rec.mix": "With band", "rec.mic": "Me only", "rec.dlMix": "Download (with band)", "rec.dlMic": "Download (me only)",
@@ -122,10 +127,27 @@
   function applyI18n() {
     document.documentElement.lang = lang;
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
-    $("#langBtn").textContent = lang === "ko" ? "EN" : "한국어";
+    $("#langBtn").textContent = lang === "ko" ? "EN" : "한글";
+    updateThemeBtn();
   }
 
-  const INSTRUMENTS = ["bass", "guitar", "drums", "vocals", "piano", "other"];
+  // ------------------------------------------------------------------ theme
+  const darkQuery = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  const isDark = () => (document.documentElement.dataset.theme || (darkQuery && darkQuery.matches ? "dark" : "light")) === "dark";
+  function updateThemeBtn() {
+    const b = $("#themeBtn");
+    b.textContent = isDark() ? "☀" : "☾";
+    b.title = isDark() ? t("theme.light") : t("theme.dark");
+  }
+  function toggleTheme() {
+    const next = isDark() ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    store.set("theme", next);
+    updateThemeBtn();
+    window.dispatchEvent(new Event("taband-theme"));
+  }
+
+  const INSTRUMENTS = ["guitar", "bass", "drums", "vocals"];
   const NEEDS_DEMUCS = new Set(["vocals", "piano"]);
 
   // ------------------------------------------------------------------ helpers
@@ -158,7 +180,8 @@
   // ------------------------------------------------------------------ home
   let health = { demucs: false };
   let chosenFile = null;
-  let chosenInstrument = store.get("instrument", "bass");
+  let chosenInstrument = store.get("instrument", "guitar");
+  if (!INSTRUMENTS.includes(chosenInstrument)) chosenInstrument = "guitar";
   let chosenMethod = "auto";
 
   function renderInstrumentChips() {
@@ -429,19 +452,21 @@
   function updatePlayBtn() { $("#playBtn").textContent = isPlaying() ? "❚❚" : "▶"; }
 
   // ------------------------------------------------------------------ player
-  const player = { meta: null, instrument: null, doc: null, systems: [], noteEls: new Map(), loop: { a: null, b: null, on: false } };
+  const player = { meta: null, instrument: null, doc: null, chords: null, systems: [], noteEls: new Map(), loop: { a: null, b: null, on: false } };
 
   function startPlayer(meta) {
     player.meta = meta;
     showView("player");
     $("#songTitle").textContent = meta.title;
     $("#songMeta").textContent = `${Math.round(meta.grid.bpm)} BPM · ${meta.method}`;
-    const avail = meta.instruments.map((i) => i.name);
+    const parts = meta.instruments.filter((i) => INSTRUMENTS.includes(i.name))
+      .sort((x, y) => INSTRUMENTS.indexOf(x.name) - INSTRUMENTS.indexOf(y.name));
+    const avail = parts.map((i) => i.name);
     let inst = store.get("inst." + meta.id, meta.instrument);
     if (!avail.includes(inst)) inst = avail.includes(meta.instrument) ? meta.instrument : avail[0];
     const box = $("#partChips");
     box.innerHTML = "";
-    for (const i of meta.instruments) {
+    for (const i of parts) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "chip";
@@ -455,6 +480,7 @@
     updateLoopBtn();
     $("#takesCount").textContent = "";
     refreshTakes();
+    loadChords(meta);
     selectPart(inst, true);
   }
 
@@ -559,7 +585,10 @@
     if (!tab.tracks.length) { view.innerHTML = `<div class="empty">${t("player.noTab")}</div>`; return; }
     charW = measureCharWidth(view);
     const avail = Math.floor((view.clientWidth - 24) / charW);
-    const labelW = Math.max(...tab.tracks.map((tr) => tr.name.length));
+    const showStaff = store.get("showStaff", false);
+    const showChords = store.get("showChords", true);
+    // leave room for the clef when the staff is shown
+    const labelW = Math.max(...tab.tracks.map((tr) => tr.name.length), showStaff ? Math.ceil(34 / charW) : 1);
     const bounds = [...tab.measure_starts, tab.total_steps];
     const measures = [];
     for (let k = 0; k < tab.measure_starts.length; k++) if (bounds[k + 1] > bounds[k]) measures.push([bounds[k], bounds[k + 1]]);
@@ -606,17 +635,31 @@
       band.className = "loopband";
       band.hidden = true;
       el.append(cursor, band);
+      if (showStaff) {
+        sys.staff = document.createElement("div");
+        sys.staff.className = "staff";
+        el.appendChild(sys.staff);
+      }
+      if (showChords) {
+        sys.chordRow = document.createElement("div");
+        sys.chordRow.className = "chordrow";
+        el.appendChild(sys.chordRow);
+      }
       // measure numbers
+      const part = document.createElement("div");
+      part.className = "tabpart";
       let col = labelW + 1;
       for (const [a, b] of g) {
         const num = document.createElement("span");
         num.className = "mnum";
         num.style.left = col * charW + "px";
         num.textContent = measureNo++;
-        el.appendChild(num);
+        part.appendChild(num);
         col += b - a + 1;
       }
-      el.appendChild(pre);
+      sys.width = col * charW;
+      part.appendChild(pre);
+      el.appendChild(part);
       el.addEventListener("click", (e) => onSystemClick(e, sys));
       sys.el = el; sys.cursor = cursor; sys.band = band;
       pre.querySelectorAll("b[data-s]").forEach((b) => {
@@ -628,8 +671,234 @@
       frag.appendChild(el);
     }
     view.appendChild(frag);
+    drawChords();
+    if (showStaff) drawStaves();
     drawLoopBands();
     tick(true);
+  }
+
+  // ------------------------------------------------------------------ chord symbols
+  function loadChords(meta) {
+    player.chords = null;
+    api(`/api/jobs/${meta.id}/chords`).then((doc) => {
+      if (player.meta !== meta) return;
+      player.chords = doc.chords || [];
+      drawChords();
+    }).catch(() => { player.chords = []; drawChords(); });
+  }
+
+  function drawChords() {
+    const list = player.chords;
+    const off = player.doc?.offset_steps || 0;
+    for (const sys of player.systems) {
+      if (!sys.chordRow) continue;
+      sys.chordRow.innerHTML = "";
+      if (!list) { sys.chordRow.classList.add("loading"); continue; }
+      sys.chordRow.classList.remove("loading");
+      let active = null, lastRight = -1;
+      for (const c of list) {
+        const st = c.step - off;  // song step -> tab step
+        if (st <= sys.start) { active = c.name; continue; }
+        if (st >= sys.end) break;
+        if (active !== null) { addChord(sys, sys.start, active, true); lastRight = colOfStep(sys, sys.start) + active.length; active = null; }
+        if (c.name === "N") continue;
+        const col = colOfStep(sys, st);
+        addChord(sys, st, c.name, false, col <= lastRight);
+        lastRight = col + c.name.length;
+      }
+      if (active !== null) addChord(sys, sys.start, active, true);
+    }
+  }
+  function addChord(sys, step, name, carried, tight) {
+    if (name === "N") return;
+    const sp = document.createElement("span");
+    sp.className = "chord" + (carried ? " carried" : "") + (tight ? " tight" : "");
+    sp.style.left = colOfStep(sys, step) * charW + "px";
+    sp.textContent = name;
+    sys.chordRow.appendChild(sp);
+  }
+
+  // ------------------------------------------------------------------ standard notation (VexFlow)
+  let vexReady = null;
+  function ensureVexFlow() {
+    if (!vexReady) {
+      vexReady = new Promise((resolve, reject) => {
+        const sc = document.createElement("script");
+        sc.src = "vendor/vexflow-bravura.js";
+        sc.onload = resolve;
+        sc.onerror = () => { vexReady = null; reject(new Error("VexFlow failed to load")); };
+        document.head.appendChild(sc);
+      }).then(async () => {
+        // Bravura is bundled in this build; no font is fetched from the network.
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        return window.VexFlow;
+      });
+    }
+    return vexReady;
+  }
+
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const SPELL = [["c", ""], ["c", "#"], ["d", ""], ["e", "b"], ["e", ""], ["f", ""], ["f", "#"], ["g", ""], ["a", "b"], ["a", ""], ["b", "b"], ["b", ""]];
+  // drum line -> [staff position, notehead]
+  const DRUM_POS = { BD: ["f/4", ""], FT: ["a/4", ""], T3: ["a/4", ""], SD: ["c/5", ""], T2: ["d/5", ""], T1: ["e/5", ""],
+    HH: ["g/5", "x2"], RC: ["f/5", "x2"], CC: ["a/5", "x2"] };
+
+  // Sounding MIDI pitch of every string, read from the tab's string names (bottom string first).
+  function stringPitches(tracks, instrument) {
+    const strings = tracks.filter((tr) => tr.type === "string");
+    const pitches = new Map();
+    let prev = null;
+    for (let k = strings.length - 1; k >= 0; k--) {
+      const m = /^([A-Ga-g])([#b]?)/.exec(strings[k].name.trim());
+      if (!m) continue;
+      const pc = (PC[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? 11 : 0)) % 12;
+      let p;
+      if (prev === null) {
+        const base = instrument === "bass" ? 28 : 40;  // E1 / E2
+        p = base - 6 + ((pc - (base - 6)) % 12 + 12) % 12;
+      } else {
+        p = prev + 1 + ((pc - prev - 1) % 12 + 12) % 12;
+      }
+      pitches.set(strings[k], p);
+      prev = p;
+    }
+    return pitches;
+  }
+
+  const DURS = [[16, "w"], [12, "hd"], [8, "h"], [6, "qd"], [4, "q"], [3, "8d"], [2, "8"], [1, "16"]];
+  const fitDur = (n) => DURS.find(([len]) => len <= n) || DURS[DURS.length - 1];
+
+  async function drawStaves() {
+    const doc = player.doc, systems = player.systems;
+    let VF;
+    try { VF = await ensureVexFlow(); } catch (e) { toast(e.message); return; }
+    if (player.doc !== doc || player.systems !== systems) return;  // re-rendered meanwhile
+    const tracks = doc.tab.tracks;
+    const inst = player.instrument;
+    const drums = tracks.some((tr) => tr.type === "drum");
+    const pitches = drums ? null : stringPitches(tracks, inst);
+    // events: step -> keys
+    const events = new Map();
+    for (const tr of tracks) {
+      tr.cells.forEach((c, s) => {
+        if (c === null || c === undefined) return;
+        let key;
+        if (drums) {
+          const pos = DRUM_POS[tr.name.trim().toUpperCase()];
+          if (!pos) return;
+          key = { key: pos[0] + (pos[1] ? "/" + pos[1] : ""), acc: null, line: pos[0] };
+        } else {
+          const fret = parseInt(c, 10);
+          if (!pitches.has(tr) || isNaN(fret)) return;
+          // guitar and bass are written an octave above how they sound
+          const midi = pitches.get(tr) + fret + (inst === "vocals" ? 0 : 12);
+          const [letter, acc] = SPELL[midi % 12];
+          const oct = Math.floor(midi / 12) - 1;
+          key = { key: `${letter}${acc}/${oct}`, acc, line: `${letter}/${oct}`, midi };
+        }
+        if (!events.has(s)) events.set(s, []);
+        const arr = events.get(s);
+        if (!arr.some((k) => k.key === key.key)) arr.push(key);
+      });
+    }
+    let clef = "treble", clefMod;
+    if (drums) clef = "percussion";
+    else if (inst === "bass") clef = "bass";
+    else if (inst === "vocals") {
+      const all = [...events.values()].flat().map((k) => k.midi).sort((a, b) => a - b);
+      if (all.length && all[all.length >> 1] < 57) clef = "bass";
+    } else clefMod = "8vb";
+    const restKey = clef === "bass" ? "d/3" : "b/4";
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--tab-text").trim() || "#222";
+    const scale = Math.min(0.8, Math.max(0.55, charW / 11.5));
+
+    for (const sys of systems) {
+      if (!sys.staff) continue;
+      sys.staff.innerHTML = "";
+      const W = sys.width + charW, H = Math.ceil(112 * scale);  // room for ledger lines above/below
+      sys.staff.style.height = H + "px";
+      const renderer = new VF.Renderer(sys.staff, VF.Renderer.Backends.SVG);
+      renderer.resize(W, H);
+      const ctx = renderer.getContext();
+      ctx.scale(scale, scale);
+      ctx.setFillStyle(color); ctx.setStrokeStyle(color);
+      const stave = new VF.Stave(0, -4, (sys.width - charW / 2) / scale);
+      stave.setBegBarType(VF.Barline.type.NONE).setEndBarType(VF.Barline.type.NONE);
+      stave.addClef(clef, "default", clefMod);
+      stave.setStyle({ fillStyle: color, strokeStyle: color });
+      stave.setContext(ctx).draw();
+      // barlines exactly over the tab's "|" columns
+      const y0 = stave.getYForLine(0), y1 = stave.getYForLine(4);
+      let col = sys.labelW;
+      for (const [a, b] of sys.measures) {
+        col += b - a + 1;
+        const x = (col + 0.5) * charW / scale;
+        ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+      }
+      const firstBar = (sys.labelW + 0.5) * charW / scale;
+      ctx.beginPath(); ctx.moveTo(firstBar, y0); ctx.lineTo(firstBar, y1); ctx.stroke();
+
+      const placed = [];
+      const place = (note, step, centerCol) => {
+        note.setStave(stave).setContext(ctx);
+        note.setStyle({ fillStyle: color, strokeStyle: color });
+        const tc = new VF.TickContext();
+        tc.addTickable(note).preFormat();
+        const headW = note.getGlyphWidth ? note.getGlyphWidth() : 10;
+        tc.setX((centerCol + 0.5) * charW / scale - headW / 2 - stave.getNoteStartX());
+        placed.push({ note, step });
+      };
+      for (const [a, b] of sys.measures) {
+        const onsets = [...events.keys()].filter((s) => s >= a && s < b).sort((x, y) => x - y);
+        if (!onsets.length) {
+          const r = new VF.StaveNote({ keys: [clef === "bass" ? "f/3" : "d/5"], duration: "wr", clef });
+          place(r, a, colOfStep(sys, a) + (b - a) / 2 - 0.5);
+          continue;
+        }
+        // rests before the first note
+        let pos = a;
+        while (pos < onsets[0]) {
+          const [len, d] = fitDur(onsets[0] - pos);
+          const r = new VF.StaveNote({ keys: [restKey], duration: d + "r", clef });
+          if (d.endsWith("d")) VF.Dot.buildAndAttach([r], { all: true });
+          place(r, pos, colOfStep(sys, pos));
+          pos += len;
+        }
+        const seen = new Map();  // accidentals already shown in this bar, per staff line
+        const beatGroups = [];
+        onsets.forEach((s, k) => {
+          const next = k + 1 < onsets.length ? onsets[k + 1] : b;
+          const [len, d] = fitDur(next - s);
+          const keys = events.get(s).slice().sort((x, y) => (x.midi || 0) - (y.midi || 0));
+          const note = new VF.StaveNote({ keys: keys.map((k2) => k2.key), duration: d, clef, autoStem: !drums, stemDirection: drums ? 1 : undefined });
+          keys.forEach((k2, i) => {
+            if (drums) return;
+            const shown = seen.get(k2.line) ?? "";
+            if (shown !== k2.acc) {
+              note.addModifier(new VF.Accidental(k2.acc || "n"), i);
+              seen.set(k2.line, k2.acc);
+            }
+          });
+          if (d.endsWith("d")) VF.Dot.buildAndAttach([note], { all: true });
+          place(note, s, colOfStep(sys, s));
+          if (len < 4) {
+            const beat = Math.floor((s - a) / 4);
+            const last = beatGroups[beatGroups.length - 1];
+            if (last && last.beat === beat && last.end === s) { last.notes.push(note); last.end = s + len; }
+            else beatGroups.push({ beat, notes: [note], end: s + len });
+          }
+        });
+        for (const grp of beatGroups) {
+          if (grp.notes.length < 2) continue;
+          const beam = new VF.Beam(grp.notes, !drums);
+          beam.setStyle({ fillStyle: color, strokeStyle: color });
+          sys.beams = (sys.beams || []).concat(beam);
+        }
+      }
+      for (const { note } of placed) note.draw();
+      for (const beam of sys.beams || []) beam.setContext(ctx).draw();
+      sys.beams = null;
+    }
   }
 
   function escapeHtml(s) { return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]); }
@@ -814,6 +1083,11 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => { if (!$("#view-player").hidden && player.doc) renderTab(); }, 150);
     });
+    window.addEventListener("taband-theme", () => { if (!$("#view-player").hidden && player.doc && store.get("showStaff", false)) renderTab(); });
+    for (const [id, key, def] of [["#chordChk", "showChords", true], ["#staffChk", "showStaff", false]]) {
+      $(id).checked = store.get(key, def);
+      $(id).onchange = () => { store.set(key, $(id).checked); if (player.doc) renderTab(); };
+    }
     if ("mediaSession" in navigator) {
       navigator.mediaSession.setActionHandler("play", play);
       navigator.mediaSession.setActionHandler("pause", pause);
@@ -835,6 +1109,7 @@
   function updateRecBtn() {
     const b = $("#recBtn");
     b.classList.toggle("on", rec.active);
+    b.classList.toggle("waiting", rec.starting && !rec.active);
     b.setAttribute("aria-pressed", String(rec.active));
     $("#recLabel").textContent = rec.active ? `${t("rec.stop")} ${fmt((performance.now() - rec.t0) / 1000)}` : t("rec.start");
   }
@@ -844,16 +1119,20 @@
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { toast(t("rec.https")); return; }
     if (!window.MediaRecorder) { toast(t("rec.unsupported")); return; }
     rec.starting = true;
-    $("#recLabel").textContent = "…";
+    updateRecBtn();
+    $("#recLabel").textContent = t("rec.waiting");
+    const hint = setTimeout(() => { if (rec.starting) toast(t("rec.allow")); }, 600);
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     } catch (e) {
+      clearTimeout(hint);
       rec.starting = false;
       updateRecBtn();
       toast(t("rec.denied") + ` (${e.name})`);
       return;
     }
+    clearTimeout(hint);
     ensureAudioGraph();
     if (actx && actx.state === "suspended") await actx.resume();
     const streams = { mic: stream };
@@ -1013,6 +1292,8 @@
     else { pause(); loadHome(); }
   }
 
+  $("#themeBtn").onclick = toggleTheme;
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", () => { updateThemeBtn(); window.dispatchEvent(new Event("taband-theme")); });
   $("#langBtn").onclick = () => {
     lang = lang === "ko" ? "en" : "ko";
     store.set("lang", lang);

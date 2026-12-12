@@ -9,6 +9,7 @@ Layout of a job folder::
     audio/stem_<name>.mp3      <name> alone              (optional guide track)
     audio/original.mp3
     tabs/<instrument>.json     transcribed or user-supplied tab
+    chords.json            chord symbols per beat (shared by every instrument)
 """
 
 import json
@@ -218,6 +219,11 @@ def process_job(job_id):
             get_tab(job_id, meta["instrument"])
         except ValueError as exc:  # instrument not separable with this method
             progress(None, str(exc))
+        progress(0.93, "Finding chords")
+        try:
+            get_chords(job_id)
+        except Exception:  # chords are a bonus; never fail the song over them
+            traceback.print_exc()
         _update(job_id, status="done", progress=1.0, message="Ready")
     except Exception as exc:
         traceback.print_exc()
@@ -305,6 +311,38 @@ def reset_tab(job_id, instrument):
     except FileNotFoundError:
         pass
     return get_tab(job_id, instrument)
+
+
+# ----------------------------------------------------------------------- chords
+def get_chords(job_id):
+    """Chord symbols for the song (cached). Steps are song-grid steps."""
+    path = os.path.join(job_dir(job_id), "chords.json")
+    if os.path.exists(path):
+        return _load_json(path)
+    import soundfile as sf
+
+    from . import chords
+
+    with WORKER.lock(f"{job_id}:chords"):
+        if os.path.exists(path):
+            return _load_json(path)
+        meta = read_meta(job_id)
+        stems_dir = os.path.join(job_dir(job_id), "stems")
+        loaded, sr = {}, None
+        for name in meta.get("stems", []):
+            data, sr = sf.read(os.path.join(stems_dir, name + ".wav"), dtype="float32", always_2d=True)
+            loaded[name] = data.mean(axis=1)
+        harmonic_names = [n for n in loaded if n not in ("drums", "vocals", "bass")] or [n for n in loaded if n != "drums"]
+        if not harmonic_names:
+            raise ValueError("No harmonic parts to read chords from.")
+        harmonic = sum(loaded[n] for n in harmonic_names)
+        doc = {
+            "engine": "chroma-hmm",
+            "chords": chords.detect(harmonic, sr, meta["grid"]["step_times"], bass=loaded.get("bass")),
+        }
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+        return doc
 
 
 WORKER = Worker()

@@ -60,3 +60,26 @@ if __name__ == "__main__":
         if k.startswith("test_"):
             v()
             print("ok", k)
+
+
+def test_chords_from_triads():
+    try:
+        import librosa  # noqa: F401  (app dependency; skip in bare environments)
+    except ImportError:
+        return
+    import numpy as np
+
+    from app.chords import detect
+
+    sr, bpm = 22050, 120
+    step = 60 / bpm / 4
+    progression = [("C", [60, 64, 67]), ("Am", [57, 60, 64]), ("F", [53, 57, 60]), ("G", [55, 59, 62])]
+    bar = int(16 * step * sr)
+    t = np.arange(bar) / sr
+    y = np.concatenate([
+        sum(np.sin(2 * np.pi * 440 * 2 ** ((m - 69) / 12) * t) for m in notes) * 0.2
+        for _, notes in progression
+    ]).astype(np.float32)
+    steps = [round(i * step, 4) for i in range(16 * len(progression))]
+    names = [c["name"] for c in detect(y, sr, steps)]
+    assert names == [name for name, _ in progression]

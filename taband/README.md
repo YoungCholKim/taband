@@ -10,11 +10,13 @@ Runs in a web browser, on phones (PWA) and on the desktop (native window). The o
 ### Features
 - **Stem separation** with [Demucs](https://github.com/facebookresearch/demucs) when installed: drums / bass / guitar / piano / vocals / other. Without it a built-in splitter is used (drums / bass / rest, rough).
 - **Mute your part**: plays everything except the instrument you pick. The "My part" slider can blend the original part back in as a guide.
-- **Automatic tab**: bass (4-string), guitar (6-string) and drum tabs on a 16th-note grid that follows the detected beat; a cursor tracks playback.
+- **Automatic tab**: guitar (6-string), bass (4-string), drum and vocal-melody tabs on a 16th-note grid that follows the detected beat; a cursor tracks playback.
+- **Chord symbols** (C, Am, G7 …) above the tab for every part, detected from the harmonic stems.
+- **Standard notation**: tick *Notation* to show a staff above the tab, note for note in the same columns (rendered with [VexFlow](https://github.com/vexflow/vexflow), MIT, bundled for offline use).
 - **Practice tools**: speed 50–125% (pitch preserved), A–B loop, click the tab to seek, auto-scroll, switch parts while playing.
 - **Bring your own tab**: auto transcription is approximate — paste or load your own tab and nudge the sync with ◀ ▶. Download any tab as a `.tab` file.
 - **Record yourself**: ● Record plays the band and records you through the microphone; stopping saves the take with the song. Listen to or download it *with the band* or *you only* (saved as MP3 when ffmpeg is installed).
-- Korean / English UI, dark mode, phone layout.
+- Korean / English UI, light / dark mode switch (follows the system until you pick one), phone layout.
 
 ### Install
 Python 3.9+ and [ffmpeg](https://ffmpeg.org/) (for non-MP3 formats and Demucs), then:
@@ -34,6 +36,8 @@ pip install pywebview                 # optional: native desktop window
 | [Beat This!](https://github.com/CPJKU/beat_this) | beats + downbeats → real bar lines, 3/4 and 6/8 | MIT | librosa (assumes 4/4) |
 | [Basic Pitch](https://github.com/spotify/basic-pitch) | polyphonic notes (guitar/keys chords) | Apache-2.0 | pYIN (single notes) |
 | [tuttut](https://github.com/natecdr/tuttut) | playable string/fret choice (HMM) | MIT | built-in hand-position search |
+
+Chords use a built-in chroma-template + HMM recogniser (no extra download).
 
 Bass uses pYIN because it beat Basic Pitch on single-note lines in our tests. Drums use the built-in band-onset detector; the public ADTOF drum model was left out because it has no stated licence.
 
