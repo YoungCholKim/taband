@@ -78,7 +78,7 @@ def list_jobs():
             m = read_meta(jid)
         except (KeyError, ValueError, OSError):
             continue
-        out.append({k: m.get(k) for k in ("id", "title", "status", "created", "instrument", "progress")})
+        out.append({k: m.get(k) for k in ("id", "title", "status", "created", "instrument", "progress", "memo")})
     return sorted(out, key=lambda m: m["created"] or "", reverse=True)
 
 
@@ -157,11 +157,33 @@ class Worker:
                 traceback.print_exc()
 
 
+# The worker (progress updates) and the API (title / memo edits) both rewrite
+# meta.json; one lock keeps either from losing the other's change.
+_META_LOCK = threading.Lock()
+
+TITLE_MAX = 120
+MEMO_MAX = 5000
+
+
 def _update(job_id, **kw):
-    meta = read_meta(job_id)
-    meta.update(kw)
-    write_meta(job_id, meta)
-    return meta
+    with _META_LOCK:
+        meta = read_meta(job_id)
+        meta.update(kw)
+        write_meta(job_id, meta)
+        return meta
+
+
+def update_info(job_id, title=None, memo=None):
+    """Rename a song and/or change its memo."""
+    kw = {}
+    if title is not None:
+        title = " ".join(title.split())[:TITLE_MAX]
+        if not title:
+            raise ValueError("Title can't be empty.")
+        kw["title"] = title
+    if memo is not None:
+        kw["memo"] = memo.replace("\r\n", "\n").strip()[:MEMO_MAX]
+    return _update(job_id, **kw)
 
 
 def _write_audio(path, data, sr):

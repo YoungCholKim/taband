@@ -103,6 +103,21 @@ def get_job(job_id: str):
     return meta
 
 
+class JobInfoIn(BaseModel):
+    title: Optional[str] = None
+    memo: Optional[str] = None
+
+
+@app.patch("/api/jobs/{job_id}")
+def update_job(job_id: str, body: JobInfoIn):
+    _meta_or_404(job_id)
+    try:
+        meta = jobs.update_info(job_id, title=body.title, memo=body.memo)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return {"id": job_id, "title": meta.get("title"), "memo": meta.get("memo", "")}
+
+
 @app.delete("/api/jobs/{job_id}")
 def delete_job(job_id: str):
     _meta_or_404(job_id)

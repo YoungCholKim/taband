@@ -54,6 +54,9 @@
       "inst.bass": "베이스", "inst.guitar": "기타", "inst.drums": "드럼", "inst.vocals": "보컬", "inst.piano": "피아노", "inst.other": "기타 악기",
       "status.queued": "대기 중", "status.processing": "처리 중", "status.done": "완료", "status.error": "오류",
       "del.confirm": "이 곡을 삭제할까요?", "delete": "삭제",
+      "song.edit": "이름·메모", "song.title": "곡 이름 · 메모", "song.name": "곡 이름", "song.memo": "메모",
+      "song.memoPh": "예: 2절 후렴 슬랩 주의, 카포 2프렛, 다음 합주 5/3", "song.cancel": "취소", "song.save": "저장",
+      "song.saved": "저장했습니다", "song.empty": "곡 이름을 입력하세요.",
       "loop.a": "A 지점 설정됨 — 다시 누르면 B", "loop.on": "구간 반복 켜짐", "loop.off": "구간 반복 꺼짐",
       "saved": "저장했습니다",
       "tooBig": "파일이 너무 큽니다 ({size} MB, 최대 {max} MB). 서버를 `python serve.py --max-upload-mb 2048`처럼 더 큰 값으로 다시 실행하거나, 곡을 MP3로 변환해서 올려 주세요.",
@@ -105,6 +108,9 @@
       "inst.bass": "Bass", "inst.guitar": "Guitar", "inst.drums": "Drums", "inst.vocals": "Vocals", "inst.piano": "Piano", "inst.other": "Other",
       "status.queued": "Queued", "status.processing": "Processing", "status.done": "Ready", "status.error": "Error",
       "del.confirm": "Delete this song?", "delete": "Delete",
+      "song.edit": "Name & memo", "song.title": "Song name & memo", "song.name": "Name", "song.memo": "Memo",
+      "song.memoPh": "e.g. watch the slap fill in chorus 2, capo 2, next rehearsal 5/3", "song.cancel": "Cancel", "song.save": "Save",
+      "song.saved": "Saved", "song.empty": "Enter a song name.",
       "loop.a": "A set — press again for B", "loop.on": "Loop on", "loop.off": "Loop off",
       "saved": "Saved",
       "tooBig": "File too large ({size} MB, limit {max} MB). Restart the server with a bigger limit, e.g. `python serve.py --max-upload-mb 2048`, or convert the song to MP3.",
@@ -127,6 +133,7 @@
   function applyI18n() {
     document.documentElement.lang = lang;
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
     $("#langBtn").textContent = lang === "ko" ? "EN" : "한글";
     updateThemeBtn();
   }
@@ -371,6 +378,17 @@
       sub.className = "muted small";
       sub.textContent = t("inst." + j.instrument) + " · " + t("status." + j.status) + " · " + (j.created || "").replace("T", " ").slice(0, 16);
       a.append(title, sub);
+      if (j.memo) {
+        const memo = document.createElement("span");
+        memo.className = "memo";
+        memo.textContent = j.memo;
+        a.appendChild(memo);
+      }
+      const edit = document.createElement("button");
+      edit.className = "ghost small";
+      edit.type = "button";
+      edit.textContent = t("song.edit");
+      edit.onclick = () => editSong(j, refreshJobList);
       const del = document.createElement("button");
       del.className = "ghost small";
       del.type = "button";
@@ -381,9 +399,55 @@
         if (activeJob === j.id) { activeJob = null; clearTimeout(pollTimer); setBusy(false); }
         refreshJobList();
       };
-      li.append(a, del);
+      const btns = document.createElement("div");
+      btns.className = "btns";
+      btns.append(edit, del);
+      li.append(a, btns);
       ul.appendChild(li);
     }
+  }
+
+  // ------------------------------------------------------------------ song name & memo
+  function showSongInfo(meta) {
+    $("#songTitle").textContent = meta.title;
+    $("#songMemo").textContent = meta.memo || "";
+    $("#songMemo").hidden = !meta.memo;
+  }
+
+  let songEditing = null;
+  function editSong(job, onSaved) {
+    songEditing = { job, onSaved };
+    $("#songNameInput").value = job.title || "";
+    $("#songMemoInput").value = job.memo || "";
+    $("#songError").textContent = "";
+    $("#songDialog").showModal();
+    $("#songNameInput").focus();
+  }
+  function setupSongDialog() {
+    $("#songCancel").onclick = () => $("#songDialog").close();
+    $("#songForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = $("#songNameInput").value.trim();
+      if (!title) { $("#songError").textContent = t("song.empty"); return; }
+      const { job, onSaved } = songEditing;
+      $("#songSave").disabled = true;
+      try {
+        const res = await api("/api/jobs/" + job.id, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, memo: $("#songMemoInput").value }),
+        });
+        job.title = res.title; job.memo = res.memo;
+        $("#songDialog").close();
+        toast(t("song.saved"));
+        if (onSaved) onSaved(job);
+      } catch (err) {
+        $("#songError").textContent = err.message;
+      } finally {
+        $("#songSave").disabled = false;
+      }
+    });
+    $("#songEditBtn").onclick = () => { if (player.meta) editSong(player.meta, showSongInfo); };
   }
 
   // ------------------------------------------------------------------ job / progress
@@ -457,7 +521,7 @@
   function startPlayer(meta) {
     player.meta = meta;
     showView("player");
-    $("#songTitle").textContent = meta.title;
+    showSongInfo(meta);
     $("#songMeta").textContent = `${Math.round(meta.grid.bpm)} BPM · ${meta.method}`;
     const parts = meta.instruments.filter((i) => INSTRUMENTS.includes(i.name))
       .sort((x, y) => INSTRUMENTS.indexOf(x.name) - INSTRUMENTS.indexOf(y.name));
@@ -1310,6 +1374,7 @@
   setupTransport();
   setupEditor();
   setupRecording();
+  setupSongDialog();
   window.addEventListener("hashchange", route);
   route();
   requestAnimationFrame(loop);

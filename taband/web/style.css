@@ -202,6 +202,16 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
   width: 100%; font: 13px/1.35 var(--mono); background: var(--bg); color: var(--text);
   border: 1px solid var(--line); border-radius: 8px; padding: 10px; white-space: pre; overflow-x: auto;
 }
+.stack { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0; font-weight: 600; }
+.stack input, .dialog textarea#songMemoInput {
+  font: 15px/1.45 var(--sans); background: var(--bg); color: var(--text); white-space: pre-wrap;
+  border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%;
+}
+.memo { margin: 4px 0; white-space: pre-wrap; color: var(--text); font-size: 0.92rem;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 60ch; }
+.joblist .memo { -webkit-line-clamp: 1; font-size: 0.85rem; color: var(--muted); margin: 2px 0 0; }
+.joblist .btns { display: flex; gap: 6px; }
+#songEditBtn { margin-top: 4px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
 .row.end { justify-content: flex-end; }
 

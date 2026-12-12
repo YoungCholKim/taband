@@ -77,6 +77,8 @@
       <div class="songinfo">
         <h2 id="songTitle"></h2>
         <p class="muted small" id="songMeta"></p>
+        <p id="songMemo" class="memo" hidden></p>
+        <button id="songEditBtn" class="ghost small" type="button" data-i18n="song.edit">이름·메모</button>
       </div>
       <div class="chips" id="partChips" role="radiogroup" aria-label="My part"></div>
     </section>
@@ -160,6 +162,21 @@
       <p id="takesEmpty" class="muted" data-i18n="rec.empty">아직 녹음이 없습니다.</p>
       <div class="row end">
         <button value="close" class="ghost small" data-i18n="rec.close">닫기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="songDialog">
+    <form method="dialog" class="dialog" id="songForm">
+      <h3 data-i18n="song.title">곡 이름 · 메모</h3>
+      <label class="stack"><span data-i18n="song.name">곡 이름</span>
+        <input id="songNameInput" type="text" maxlength="120" required autocomplete="off"></label>
+      <label class="stack"><span data-i18n="song.memo">메모</span>
+        <textarea id="songMemoInput" rows="6" maxlength="5000" data-i18n-placeholder="song.memoPh"></textarea></label>
+      <p id="songError" class="error" role="alert"></p>
+      <div class="row end">
+        <button value="cancel" class="ghost small" type="button" id="songCancel" data-i18n="song.cancel">취소</button>
+        <button class="primary small" type="submit" id="songSave" data-i18n="song.save">저장</button>
       </div>
     </form>
   </dialog>
