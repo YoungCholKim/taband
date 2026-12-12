@@ -34,6 +34,13 @@
         <span class="drop-icon" aria-hidden="true">♪</span>
         <span id="dropLabel" data-i18n="home.drop">MP3 파일을 끌어다 놓거나 눌러서 선택</span>
       </label>
+      <div id="dropBusy" class="drop busy" hidden aria-live="polite">
+        <span id="busyTitle" class="busy-title"></span>
+        <div class="progress"><div id="progBar"></div></div>
+        <span id="progMsg"></span>
+        <span class="muted small" data-i18n="progress.note">곡 길이와 컴퓨터 성능에 따라 수십 초~수 분 걸립니다. 이 화면을 닫아도 처리는 계속됩니다.</span>
+        <button id="busyCancel" class="ghost small" type="button" data-i18n="progress.cancel">취소</button>
+      </div>
 
       <fieldset class="field">
         <legend data-i18n="home.instrument">내가 연주할 악기</legend>
@@ -62,15 +69,6 @@
   </main>
 
   <!-- Processing -->
-  <main id="view-progress" class="view" hidden>
-    <section class="card center">
-      <h2 id="progTitle"></h2>
-      <div class="progress"><div id="progBar"></div></div>
-      <p id="progMsg" class="muted"></p>
-      <p class="muted small" data-i18n="progress.note">곡 길이와 컴퓨터 성능에 따라 수십 초~수 분 걸립니다. 이 화면을 닫아도 처리는 계속됩니다.</p>
-    </section>
-  </main>
-
   <!-- Player -->
   <main id="view-player" class="view player" hidden>
     <section class="songbar">

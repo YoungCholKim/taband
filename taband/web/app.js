@@ -28,6 +28,16 @@
       "engine.none": "Demucs가 설치되지 않아 기본 분리기를 사용합니다 (드럼·베이스·나머지만, 품질 낮음). 서버 PC에서 `python install_engines.py` 후 다시 실행하면 품질이 크게 좋아집니다.",
       "progress.note": "곡 길이와 컴퓨터 성능에 따라 수십 초~수 분 걸립니다. 이 화면을 닫아도 처리는 계속됩니다.",
       "progress.upload": "업로드 중",
+      "progress.cancel": "취소",
+      "progress.sent": "업로드 완료 — 서버에서 처리를 시작합니다",
+      "progress.opening": "완료! 플레이어를 여는 중…",
+      "stage.Waiting in queue": "대기 중 (앞 작업이 끝나면 시작)", "stage.Starting": "시작하는 중", "stage.Loading audio": "오디오 불러오는 중",
+      "stage.Separating stems with Demucs": "Demucs로 악기 분리 중 (가장 오래 걸려요)",
+      "stage.Separating (built-in": "기본 분리기로 악기 분리 중",
+      "stage.Demucs failed": "Demucs 실패 — 기본 분리기로 대신 분리 중",
+      "stage.Rendering stems": "반주 트랙 만드는 중", "stage.Saving stems": "트랙 저장 중",
+      "stage.Detecting beats": "박자·마디 찾는 중", "stage.Transcribing tab": "TAB 악보 만드는 중",
+      "stage.Ready": "완료",
       "player.follow": "자동 스크롤", "player.editTab": "내 악보 넣기 / 편집", "player.download": ".tab 받기",
       "player.speed": "속도", "player.band": "반주", "player.mine": "내 파트",
       "player.muted": "(묵음)", "player.guide": "(가이드)",
@@ -74,6 +84,9 @@
       "engine.none": "Demucs is not installed, so the built-in splitter is used (drums / bass / rest only, rough). Run `python install_engines.py` on the server PC for much better results.",
       "progress.note": "Takes from tens of seconds to a few minutes depending on song length and computer. You can close this screen; processing continues.",
       "progress.upload": "Uploading",
+      "progress.cancel": "Cancel",
+      "progress.sent": "Uploaded — the server is starting",
+      "progress.opening": "Done! Opening the player…",
       "player.follow": "Follow", "player.editTab": "Use my tab / edit", "player.download": "Download .tab",
       "player.speed": "Speed", "player.band": "Band", "player.mine": "My part",
       "player.muted": "(muted)", "player.guide": "(guide)",
@@ -138,7 +151,7 @@
     toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
   }
   function showView(name) {
-    for (const v of ["home", "progress", "player"]) $("#view-" + v).hidden = v !== name;
+    for (const v of ["home", "player"]) $("#view-" + v).hidden = v !== name;
     window.scrollTo(0, 0);
   }
 
@@ -186,10 +199,41 @@
     });
 
     $("#startBtn").onclick = upload;
+    $("#busyCancel").onclick = () => { if (busyXhr) busyXhr.abort(); };
   }
 
   function tooBigMessage(sizeBytes) {
     return t("tooBig").replace("{size}", Math.ceil(sizeBytes / 1048576)).replace("{max}", health.max_upload_mb);
+  }
+
+  // Upload/processing progress lives inside the drop box on the home screen,
+  // so the page never jumps away while work is happening.
+  let busyXhr = null;
+  let activeJob = null;   // id of the job whose progress the home box is showing
+
+  function setBusy(on, title) {
+    $("#drop").hidden = on;
+    $("#dropBusy").hidden = !on;
+    $("#fileInput").disabled = on;
+    $("#startBtn").disabled = on || !chosenFile;
+    if (on) $("#busyTitle").textContent = title || "";
+  }
+
+  function stageText(msg) {
+    if (!msg) return "";
+    if (lang !== "ko") return msg;  // server messages are already English
+    for (const k of Object.keys(STR.ko)) {
+      if (k.startsWith("stage.") && msg.startsWith(k.slice(6))) return STR.ko[k];
+    }
+    return msg;
+  }
+
+  function resetDrop() {
+    chosenFile = null;
+    $("#fileInput").value = "";
+    $("#dropLabel").textContent = t("home.drop");
+    $("#drop").classList.remove("has-file");
+    setBusy(false);
   }
 
   function upload() {
@@ -203,29 +247,66 @@
     fd.append("file", chosenFile);
     fd.append("instrument", chosenInstrument);
     fd.append("method", chosenMethod);
-    showView("progress");
-    $("#progTitle").textContent = chosenFile.name;
-    setProgress(0, t("progress.upload"));
-    const xhr = new XMLHttpRequest();
+    setBusy(true, chosenFile.name);
+    $("#busyCancel").hidden = false;
+    setProgress(0, t("progress.upload") + " 0%");
+    const xhr = busyXhr = new XMLHttpRequest();
     xhr.open("POST", API + "/api/jobs");
     xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) setProgress(0, t("progress.upload") + " " + Math.round((100 * e.loaded) / e.total) + "%");
+      if (e.lengthComputable) {
+        const f = e.loaded / e.total;
+        setProgress(f, t("progress.upload") + " " + Math.round(100 * f) + "%");
+      }
     };
+    const fail = (msg) => { busyXhr = null; setBusy(false); $("#uploadError").textContent = msg; };
     xhr.onload = () => {
+      busyXhr = null;
       let body = {};
       try { body = JSON.parse(xhr.responseText); } catch { /* ignore */ }
       if (xhr.status >= 200 && xhr.status < 300) {
         store.set("inst." + body.id, chosenInstrument);
-        location.hash = "#/job/" + body.id;
+        const name = chosenFile.name;
+        resetDrop();
+        setBusy(true, name);
+        setProgress(0, t("progress.sent"));
+        watchJob(body.id);
+        refreshJobList();
       } else {
-        showView("home");
-        $("#uploadError").textContent = xhr.status === 413 ? tooBigMessage(chosenFile.size)
-          : body.detail || xhr.statusText || "Upload failed";
+        fail(xhr.status === 413 ? tooBigMessage(chosenFile.size) : body.detail || xhr.statusText || "Upload failed");
       }
     };
-    xhr.onerror = () => { showView("home"); $("#uploadError").textContent = "Network error"; };
+    xhr.onerror = () => fail("Network error");
+    xhr.onabort = () => { busyXhr = null; setBusy(false); };
     xhr.send(fd);
   }
+
+  // Poll a job and show its progress in the home box; open the player when done.
+  async function watchJob(id) {
+    clearTimeout(pollTimer);
+    activeJob = id;
+    $("#busyCancel").hidden = true;
+    let meta;
+    try { meta = await api("/api/jobs/" + id); } catch (e) { activeJob = null; setBusy(false); toast(e.message); return; }
+    if (activeJob !== id || !isHome()) return;
+    setBusy(true, meta.title);
+    if (meta.status === "done") {
+      setProgress(1, t("progress.opening"));
+      activeJob = null;
+      setTimeout(() => { if (isHome()) location.hash = "#/job/" + id; }, 400);
+      return;
+    }
+    if (meta.status === "error") {
+      activeJob = null;
+      setBusy(false);
+      $("#uploadError").textContent = meta.title + ": " + (meta.message || t("status.error"));
+      refreshJobList();
+      return;
+    }
+    setProgress(meta.progress || 0, stageText(meta.message) || t("status." + meta.status));
+    pollTimer = setTimeout(() => { if (activeJob === id && isHome()) watchJob(id); }, 1500);
+  }
+
+  function isHome() { return !/^#\/job\//.test(location.hash); }
 
   function setProgress(p, msg) {
     $("#progBar").style.width = Math.round(p * 100) + "%";
@@ -245,6 +326,12 @@
     document.querySelector('[data-method="demucs"]').disabled = !health.demucs;
     if (!health.demucs && NEEDS_DEMUCS.has(chosenInstrument)) chosenInstrument = "bass";
     renderInstrumentChips();
+    if (activeJob) watchJob(activeJob);
+    else if (!busyXhr) setBusy(false);
+    await refreshJobList();
+  }
+
+  async function refreshJobList() {
     let jobs = [];
     try { jobs = await api("/api/jobs"); } catch { /* offline */ }
     const ul = $("#jobList");
@@ -268,7 +355,8 @@
       del.onclick = async () => {
         if (!confirm(t("del.confirm"))) return;
         await api("/api/jobs/" + j.id, { method: "DELETE" });
-        loadHome();
+        if (activeJob === j.id) { activeJob = null; clearTimeout(pollTimer); setBusy(false); }
+        refreshJobList();
       };
       li.append(a, del);
       ul.appendChild(li);
@@ -282,10 +370,9 @@
     let meta;
     try { meta = await api("/api/jobs/" + id); } catch (e) { toast(e.message); location.hash = "#/"; return; }
     if (meta.status !== "done") {
-      showView("progress");
-      $("#progTitle").textContent = meta.title;
-      setProgress(meta.progress || 0, meta.status === "error" ? meta.message : meta.message || t("status." + meta.status));
-      if (meta.status !== "error") pollTimer = setTimeout(() => { if (location.hash === "#/job/" + id) openJob(id); }, 1500);
+      // Still processing (or failed): stay on the home screen and show it in the upload box.
+      activeJob = id;
+      location.hash = "#/";
       return;
     }
     startPlayer(meta);

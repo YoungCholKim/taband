@@ -93,6 +93,11 @@ button:focus-visible, .btn:focus-visible, .drop:focus-visible { outline: 2px sol
 }
 .drop.over, .drop.has-file { border-color: var(--accent); color: var(--text); }
 .drop-icon { font-size: 2rem; }
+.drop.busy { cursor: default; border-style: solid; border-color: var(--accent); color: var(--text); align-items: stretch; }
+.drop.busy .progress { margin: 6px 0; }
+.drop.busy #progMsg { font-weight: 600; }
+.drop.busy #busyCancel { align-self: center; }
+.busy-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .field { border: 0; padding: 0; margin: 0 0 14px; }
 .field legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
