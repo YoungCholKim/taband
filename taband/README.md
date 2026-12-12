@@ -9,7 +9,7 @@ Runs in a web browser, on phones (PWA) and on the desktop (native window). The o
 
 ### Features
 - **Stem separation** with [Demucs](https://github.com/facebookresearch/demucs) when installed: drums / bass / guitar / piano / vocals / other. Without it a built-in splitter is used (drums / bass / rest, rough).
-- **Mute your part**: plays everything except the instrument you pick. The "My part" slider can blend the original part back in as a guide.
+- **Mute your part**: plays everything except the instrument you pick. The "My part" slider can blend the original part back in as a guide, and one tap switches between **Band only / Original / My part only** — the last one to check what your part should sound like.
 - **Automatic tab**: guitar (6-string), bass (4-string), drum and vocal-melody tabs on a 16th-note grid that follows the detected beat; a cursor tracks playback.
 - **Vocals: melody + lyrics instead of tab**: the sung melody is shown on a staff with the lyrics under the notes; the syllable being sung lights up. Lyrics are recognised automatically (Whisper; each sung phrase in its own language, so Korean verses with an English hook work) or typed in — corrected words keep the recognised timing, new ones go onto the following notes.
 - **Chord symbols** (C, Am, G7 …) above the tab for every part, detected from the harmonic stems.

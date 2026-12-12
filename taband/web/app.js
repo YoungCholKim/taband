@@ -43,6 +43,7 @@
       "player.follow": "자동 스크롤", "player.editTab": "내 악보 넣기 / 편집", "player.download": ".tab 받기",
       "player.speed": "속도", "player.band": "반주", "player.mine": "내 파트",
       "player.muted": "(묵음)", "player.guide": "(가이드)",
+      "mix.band": "반주만", "mix.full": "원곡", "mix.solo": "내 파트만", "player.solo": "(솔로)",
       "player.loadingTab": "악보를 만드는 중… (처음 한 번만 시간이 걸립니다)",
       "player.noTab": "이 파트의 악보를 만들 수 없습니다.",
       "src.auto": "자동 채보", "src.custom": "내 악보",
@@ -107,6 +108,7 @@
       "player.follow": "Follow", "player.editTab": "Use my tab / edit", "player.download": "Download .tab",
       "player.speed": "Speed", "player.band": "Band", "player.mine": "My part",
       "player.muted": "(muted)", "player.guide": "(guide)",
+      "mix.band": "Band only", "mix.full": "Original", "mix.solo": "My part only", "player.solo": "(solo)",
       "player.loadingTab": "Transcribing… (only slow the first time)",
       "player.noTab": "No tab available for this part.",
       "src.auto": "Auto transcription", "src.custom": "My tab",
@@ -511,7 +513,13 @@
     if (gainBack) { gainBack.gain.value = vb; gainGuide.gain.value = vg; }
     else { back.volume = vb; guide.volume = vg; }
     guide.muted = vg === 0;
-    $("#guideState").textContent = vg === 0 ? t("player.muted") : t("player.guide");
+    $("#guideState").textContent = vg === 0 ? t("player.muted") : vb === 0 ? t("player.solo") : t("player.guide");
+    // light the matching listen button (none while the sliders are somewhere in between)
+    const mode = vg === 0 && vb > 0 ? "band" : vb === 0 && vg > 0 ? "solo" : vb === 1 && vg === 1 ? "full" : null;
+    document.querySelectorAll("#mixMode .chip").forEach((c) => {
+      c.classList.toggle("on", c.dataset.mix === mode);
+      c.setAttribute("aria-checked", String(c.dataset.mix === mode));
+    });
   }
   const isPlaying = () => !back.paused && !back.ended;
   async function play() {
@@ -1316,6 +1324,14 @@
     $("#speedSel").onchange = (e) => { back.playbackRate = guide.playbackRate = parseFloat(e.target.value); };
     $("#backVol").oninput = applyVolumes;
     $("#guideVol").oninput = applyVolumes;
+    // one tap: band without my part / the original / my part alone (to check what it should sound like)
+    const MIX = { band: [1, 0], full: [1, 1], solo: [0, 1] };
+    $("#mixMode").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-mix]");
+      if (!b) return;
+      [$("#backVol").value, $("#guideVol").value] = MIX[b.dataset.mix];
+      applyVolumes();
+    });
     back.addEventListener("ended", () => { guide.pause(); updatePlayBtn(); if (rec.active) stopRecording(); });
     back.addEventListener("pause", updatePlayBtn);
     back.addEventListener("play", updatePlayBtn);
