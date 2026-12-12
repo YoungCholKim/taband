@@ -181,6 +181,29 @@
     </form>
   </dialog>
 
+  <dialog id="lyricsDialog">
+    <form method="dialog" class="dialog" id="lyricsForm">
+      <h3 data-i18n="lyr.title">가사</h3>
+      <p class="muted small" data-i18n="lyr.help"></p>
+      <textarea id="lyricsText" rows="12" spellcheck="false"></textarea>
+      <div class="row">
+        <label class="ctl"><span data-i18n="lyr.lang">받아쓰기 언어</span>
+          <select id="lyricsLang">
+            <option value="" data-i18n="lyr.langAuto">자동 (구간별로 감지)</option>
+            <option value="ko">한국어</option><option value="en">English</option>
+            <option value="ja">日本語</option><option value="zh">中文</option>
+          </select></label>
+        <button id="lyricsRecog" class="ghost small" type="button" data-i18n="lyr.recog">다시 받아쓰기</button>
+      </div>
+      <p id="lyricsError" class="error" role="alert"></p>
+      <div class="row end">
+        <button id="lyricsReset" class="ghost small" type="button" data-i18n="lyr.reset">자동 가사로 되돌리기</button>
+        <button id="lyricsCancel" class="ghost small" type="button" data-i18n="song.cancel">취소</button>
+        <button id="lyricsSave" class="primary small" type="submit" data-i18n="song.save">저장</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden></div>
 
   <audio id="backingAudio" preload="auto" playsinline></audio>

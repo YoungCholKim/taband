@@ -36,7 +36,7 @@
       "stage.Separating (built-in": "기본 분리기로 악기 분리 중",
       "stage.Demucs failed": "Demucs 실패 — 기본 분리기로 대신 분리 중",
       "stage.Rendering stems": "반주 트랙 만드는 중", "stage.Saving stems": "트랙 저장 중",
-      "stage.Detecting beats": "박자·마디 찾는 중", "stage.Transcribing tab": "TAB 악보 만드는 중",
+      "stage.Detecting beats": "박자·마디 찾는 중", "stage.Transcribing tab": "악보 만드는 중",
       "stage.Finding chords": "코드(C, G …) 찾는 중",
       "stage.Ready": "완료",
       "player.chords": "코드", "player.staff": "오선보",
@@ -54,6 +54,16 @@
       "inst.bass": "베이스", "inst.guitar": "기타", "inst.drums": "드럼", "inst.vocals": "보컬", "inst.piano": "피아노", "inst.other": "기타 악기",
       "status.queued": "대기 중", "status.processing": "처리 중", "status.done": "완료", "status.error": "오류",
       "del.confirm": "이 곡을 삭제할까요?", "delete": "삭제",
+      "lyr.edit": "가사 입력 / 편집", "lyr.download": "가사 받기", "lyr.tune": "멜로디 자동 채보",
+      "lyr.loading": "가사 불러오는 중", "lyr.loadingLong": "가사 받아쓰는 중… (곡마다 처음 한 번만, 1~2분 걸릴 수 있어요)",
+      "lyr.auto": "자동 가사", "lyr.mine": "내 가사",
+      "lyr.none": "가사를 찾지 못했습니다. '가사 입력 / 편집'에서 직접 넣을 수 있어요.",
+      "lyr.noneNoEngine": "자동 가사 받아쓰기는 Whisper가 필요합니다 (python install_engines.py). '가사 입력 / 편집'에서 직접 넣을 수 있어요.",
+      "lyr.title": "가사", "lyr.help": "가사를 고치거나 직접 입력하세요. 자동으로 받아쓴 가사가 있으면, 고친 단어도 원래 부른 위치를 최대한 따라갑니다. 자동 가사가 없으면 한 음에 한 글자씩(영어는 한 단어씩) 순서대로 붙고, _ 는 음 하나를 건너뜁니다. 영어 단어는 하이픈으로 나눌 수 있어요 (beau-ti-ful).",
+      "lyr.lang": "받아쓰기 언어", "lyr.langAuto": "자동 (구간별로 감지)", "lyr.recog": "다시 받아쓰기",
+      "lyr.recognising": "받아쓰는 중… (1~2분)", "lyr.reset": "자동 가사로 되돌리기",
+      "lyr.keptMine": "새로 받아쓴 가사에 맞춰 내 가사 위치를 다시 맞췄습니다.",
+      "stage.Writing down lyrics": "가사 받아쓰는 중",
       "song.edit": "이름·메모", "song.title": "곡 이름 · 메모", "song.name": "곡 이름", "song.memo": "메모",
       "song.memoPh": "예: 2절 후렴 슬랩 주의, 카포 2프렛, 다음 합주 5/3", "song.cancel": "취소", "song.save": "저장",
       "song.saved": "저장했습니다", "song.empty": "곡 이름을 입력하세요.",
@@ -108,6 +118,15 @@
       "inst.bass": "Bass", "inst.guitar": "Guitar", "inst.drums": "Drums", "inst.vocals": "Vocals", "inst.piano": "Piano", "inst.other": "Other",
       "status.queued": "Queued", "status.processing": "Processing", "status.done": "Ready", "status.error": "Error",
       "del.confirm": "Delete this song?", "delete": "Delete",
+      "lyr.edit": "Enter / edit lyrics", "lyr.download": "Download lyrics", "lyr.tune": "Melody (auto)",
+      "lyr.loading": "loading lyrics", "lyr.loadingLong": "Writing down the lyrics… (once per song, can take 1–2 min)",
+      "lyr.auto": "auto lyrics", "lyr.mine": "my lyrics",
+      "lyr.none": "No lyrics found. Add them with 'Enter / edit lyrics'.",
+      "lyr.noneNoEngine": "Automatic lyrics need Whisper (python install_engines.py). You can type them with 'Enter / edit lyrics'.",
+      "lyr.title": "Lyrics", "lyr.help": "Fix or type the lyrics. When automatic lyrics exist, corrected words keep the timing of what was sung. Otherwise syllables go onto the notes in order (one word per note in English, one character in Korean); _ skips a note and hyphens split words (beau-ti-ful).",
+      "lyr.lang": "Language", "lyr.langAuto": "Auto (per phrase)", "lyr.recog": "Recognise again",
+      "lyr.recognising": "Listening… (1–2 min)", "lyr.reset": "Back to automatic lyrics",
+      "lyr.keptMine": "Your lyrics were re-timed to the new recognition.",
       "song.edit": "Name & memo", "song.title": "Song name & memo", "song.name": "Name", "song.memo": "Memo",
       "song.memoPh": "e.g. watch the slap fill in chorus 2, capo 2, next rehearsal 5/3", "song.cancel": "Cancel", "song.save": "Save",
       "song.saved": "Saved", "song.empty": "Enter a song name.",
@@ -349,7 +368,7 @@
       health = await api("/api/health");
     } catch { health = { demucs: false }; }
     const eng = health.engines || {};
-    const names = [["beat_this", "Beat This!"], ["basic_pitch", "Basic Pitch"], ["tuttut", "tuttut"]]
+    const names = [["beat_this", "Beat This!"], ["basic_pitch", "Basic Pitch"], ["tuttut", "tuttut"], ["whisper", "Whisper"]]
       .filter(([k]) => eng[k]).map(([, n]) => n);
     $("#engineNote").textContent = (health.demucs ? t("engine.demucs") : t("engine.none")) + " "
       + (names.length ? t("engine.extra") + " " + names.join(" · ") : t("engine.install"));
@@ -516,7 +535,7 @@
   function updatePlayBtn() { $("#playBtn").textContent = isPlaying() ? "❚❚" : "▶"; }
 
   // ------------------------------------------------------------------ player
-  const player = { meta: null, instrument: null, doc: null, chords: null, systems: [], noteEls: new Map(), loop: { a: null, b: null, on: false } };
+  const player = { meta: null, instrument: null, doc: null, chords: null, lyrics: null, lyricEls: [], systems: [], noteEls: new Map(), loop: { a: null, b: null, on: false } };
 
   function startPlayer(meta) {
     player.meta = meta;
@@ -573,8 +592,8 @@
       back.playbackRate = guide.playbackRate = parseFloat($("#speedSel").value);
       if (wasPlaying) play();
     }, { once: true });
-    $("#downloadTab").href = `${API}/api/jobs/${meta.id}/tabtext/${name}`;
-    $("#downloadTab").setAttribute("download", `${meta.title} - ${name}.tab`);
+    updatePartTools();
+    if (name === "vocals") loadLyrics(meta);
     await loadTab();
   }
 
@@ -597,8 +616,19 @@
     }
   }
 
+  // vocals: lyrics instead of tab editing / .tab download, staff always on
+  function updatePartTools() {
+    const meta = player.meta, name = player.instrument, vocal = name === "vocals";
+    $("#editTabBtn").textContent = t(vocal ? "lyr.edit" : "player.editTab");
+    $("#downloadTab").textContent = t(vocal ? "lyr.download" : "player.download");
+    $("#downloadTab").href = vocal ? `${API}/api/jobs/${meta.id}/lyrics.txt` : `${API}/api/jobs/${meta.id}/tabtext/${name}`;
+    $("#downloadTab").setAttribute("download", `${meta.title} - ${vocal ? "lyrics.txt" : name + ".tab"}`);
+    $("#staffChk").closest("label").hidden = vocal;
+  }
+
   function setDoc(doc) {
     player.doc = doc;
+    updatePartTools();
     $("#tabSource").textContent = t("src." + doc.source) + (doc.engine && doc.source === "auto" ? ` · ${doc.engine}` : "");
     $("#offsetCtl").hidden = doc.source !== "custom";
     $("#offVal").textContent = (doc.offset_steps >= 0 ? "+" : "") + doc.offset_steps;
@@ -647,9 +677,11 @@
     if (!doc) return;
     const tab = doc.tab;
     if (!tab.tracks.length) { view.innerHTML = `<div class="empty">${t("player.noTab")}</div>`; return; }
-    charW = measureCharWidth(view);
+    const vocal = tab.kind === "vocals";
+    // vocals: no tab lines, wider columns so lyric syllables fit under the notes
+    charW = measureCharWidth(view) * (vocal ? 2 : 1);
     const avail = Math.floor((view.clientWidth - 24) / charW);
-    const showStaff = store.get("showStaff", false);
+    const showStaff = vocal || store.get("showStaff", false);
     const showChords = store.get("showChords", true);
     // leave room for the clef when the staff is shown
     const labelW = Math.max(...tab.tracks.map((tr) => tr.name.length), showStaff ? Math.ceil(34 / charW) : 1);
@@ -674,7 +706,7 @@
       const el = document.createElement("div");
       el.className = "system";
       let html = "";
-      for (const tr of tab.tracks) {
+      for (const tr of vocal ? [] : tab.tracks) {
         html += escapeHtml(tr.name.padEnd(labelW)) + "|";
         for (const [a, b] of g) {
           let skip = 0;
@@ -702,13 +734,13 @@
       if (showStaff) {
         sys.staff = document.createElement("div");
         sys.staff.className = "staff";
-        el.appendChild(sys.staff);
       }
       if (showChords) {
         sys.chordRow = document.createElement("div");
         sys.chordRow.className = "chordrow";
-        el.appendChild(sys.chordRow);
       }
+      // tab parts: staff, chords, tab.  vocals (lead-sheet order): bar numbers, chords, staff, lyrics
+      if (!vocal) for (const row of [sys.staff, sys.chordRow]) if (row) el.appendChild(row);
       // measure numbers
       const part = document.createElement("div");
       part.className = "tabpart";
@@ -724,6 +756,12 @@
       sys.width = col * charW;
       part.appendChild(pre);
       el.appendChild(part);
+      if (vocal) {
+        part.classList.add("vocalnums");
+        sys.lyricRow = document.createElement("div");
+        sys.lyricRow.className = "lyricrow";
+        for (const row of [sys.chordRow, sys.staff, sys.lyricRow]) if (row) el.appendChild(row);
+      }
       el.addEventListener("click", (e) => onSystemClick(e, sys));
       sys.el = el; sys.cursor = cursor; sys.band = band;
       pre.querySelectorAll("b[data-s]").forEach((b) => {
@@ -736,6 +774,7 @@
     }
     view.appendChild(frag);
     drawChords();
+    if (vocal) drawLyrics();
     if (showStaff) drawStaves();
     drawLoopBands();
     tick(true);
@@ -780,6 +819,134 @@
     sp.style.left = colOfStep(sys, step) * charW + "px";
     sp.textContent = name;
     sys.chordRow.appendChild(sp);
+  }
+
+  // ------------------------------------------------------------------ lyrics (vocals)
+  function loadLyrics(meta) {
+    player.lyrics = null;
+    drawLyrics();
+    api(`/api/jobs/${meta.id}/lyrics`).then((doc) => {
+      if (player.meta !== meta || player.instrument !== "vocals") return;
+      player.lyrics = doc;
+      drawLyrics();
+    }).catch((e) => {
+      if (player.meta !== meta) return;
+      player.lyrics = { source: "none", items: [], text: "", error: e.message };
+      drawLyrics();
+    });
+  }
+
+  function lyricsBadge() {
+    const L = player.lyrics;
+    const tune = t("lyr.tune");
+    if (!L) return tune + " · " + t("lyr.loading");
+    if (L.source === "custom") return tune + " · " + t("lyr.mine");
+    if (L.source === "auto") return tune + " · " + t("lyr.auto") + (L.engine ? ` (${L.engine})` : "");
+    return tune;
+  }
+
+  function drawLyrics() {
+    const L = player.lyrics;
+    player.lyricEls = [];
+    lastLyric = null;
+    const rows = player.systems.filter((sys) => sys.lyricRow);
+    if (!rows.length) return;
+    $("#tabSource").textContent = lyricsBadge();
+    for (const sys of rows) sys.lyricRow.innerHTML = "";
+    const note = (msg) => {
+      const d = document.createElement("div");
+      d.className = "lyricnote";
+      d.textContent = msg;
+      rows[0].lyricRow.appendChild(d);
+    };
+    if (!L) { note(t("lyr.loadingLong")); return; }
+    if (!L.items.length) {
+      note(L.error ? L.error : L.source === "none" && !L.can_auto ? t("lyr.noneNoEngine") : t("lyr.none"));
+      return;
+    }
+    const placed = new Map();  // system -> right edge of the last syllable
+    for (const it of L.items) {
+      const sys = player.systems.find((x) => it.step >= x.start && it.step < x.end);
+      if (!sys || !sys.lyricRow) continue;
+      const sp = document.createElement("span");
+      sp.className = "syl";
+      sp.textContent = it.text;
+      sys.lyricRow.appendChild(sp);
+      // centred under its note, but never on top of the previous syllable
+      const w = sp.offsetWidth;
+      const left = Math.max((colOfStep(sys, it.step) + 0.5) * charW - w / 2, (placed.get(sys) ?? -Infinity) + 4);
+      sp.style.left = left + "px";
+      placed.set(sys, left + w);
+      player.lyricEls.push({ step: it.step, el: sp });
+    }
+  }
+
+  // highlight the syllable being sung (it stays lit until the next one)
+  let lastLyric = null;
+  function tickLyrics(step) {
+    const arr = player.lyricEls;
+    if (!arr || !arr.length) return;
+    let lo = -1, hi = arr.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (arr[m].step <= step) lo = m; else hi = m - 1; }
+    const cur = lo >= 0 ? arr[lo].el : null;
+    if (cur === lastLyric) return;
+    if (lastLyric) lastLyric.classList.remove("now");
+    if (cur) cur.classList.add("now");
+    lastLyric = cur;
+  }
+
+  function setupLyricsDialog() {
+    const dlg = $("#lyricsDialog");
+    const busy = (on) => { for (const id of ["#lyricsRecog", "#lyricsSave", "#lyricsReset"]) $(id).disabled = on; };
+    const apply = (doc) => { player.lyrics = doc; drawLyrics(); };
+    $("#lyricsCancel").onclick = () => dlg.close();
+    $("#lyricsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      busy(true);
+      try {
+        apply(await api(`/api/jobs/${player.meta.id}/lyrics`, {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: $("#lyricsText").value }),
+        }));
+        dlg.close();
+        toast(t("saved"));
+      } catch (err) { $("#lyricsError").textContent = err.message; }
+      finally { busy(false); }
+    });
+    $("#lyricsReset").onclick = async () => {
+      busy(true);
+      try {
+        const doc = await api(`/api/jobs/${player.meta.id}/lyrics`, { method: "DELETE" });
+        apply(doc);
+        $("#lyricsText").value = doc.text || "";
+      } catch (err) { $("#lyricsError").textContent = err.message; }
+      finally { busy(false); }
+    };
+    $("#lyricsRecog").onclick = async () => {
+      busy(true);
+      $("#lyricsError").textContent = "";
+      const label = $("#lyricsRecog").textContent;
+      $("#lyricsRecog").textContent = t("lyr.recognising");
+      try {
+        const doc = await api(`/api/jobs/${player.meta.id}/lyrics/recognise`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ language: $("#lyricsLang").value }),
+        });
+        apply(doc);
+        if (doc.source === "auto") $("#lyricsText").value = doc.text || "";
+        else toast(t("lyr.keptMine"));
+      } catch (err) { $("#lyricsError").textContent = err.message; }
+      finally { $("#lyricsRecog").textContent = label; busy(false); }
+    };
+  }
+  function openLyricsDialog() {
+    const L = player.lyrics || {};
+    $("#lyricsText").value = L.text || "";
+    $("#lyricsError").textContent = "";
+    $("#lyricsRecog").disabled = !L.can_auto;
+    $("#lyricsRecog").title = L.can_auto ? "" : t("lyr.noneNoEngine");
+    $("#lyricsReset").hidden = L.source !== "custom" || !L.has_auto;
+    $("#lyricsDialog").showModal();
   }
 
   // ------------------------------------------------------------------ standard notation (VexFlow)
@@ -841,13 +1008,23 @@
     const inst = player.instrument;
     const drums = tracks.some((tr) => tr.type === "drum");
     const pitches = drums ? null : stringPitches(tracks, inst);
-    // events: step -> keys
-    const events = new Map();
+    // events: step -> keys;  lengths: step -> note length in steps (sung melody only)
+    const events = new Map(), lengths = new Map();
+    const spell = (midi) => {
+      const [letter, acc] = SPELL[midi % 12];
+      const oct = Math.floor(midi / 12) - 1;
+      return { key: `${letter}${acc}/${oct}`, acc, line: `${letter}/${oct}`, midi };
+    };
     for (const tr of tracks) {
       tr.cells.forEach((c, s) => {
         if (c === null || c === undefined) return;
         let key;
-        if (drums) {
+        if (tr.type === "pitch") {
+          const midi = parseInt(c, 10);
+          if (isNaN(midi)) return;
+          key = spell(midi);
+          if (tr.durations && tr.durations[s]) lengths.set(s, tr.durations[s]);
+        } else if (drums) {
           const pos = DRUM_POS[tr.name.trim().toUpperCase()];
           if (!pos) return;
           key = { key: pos[0] + (pos[1] ? "/" + pos[1] : ""), acc: null, line: pos[0] };
@@ -855,10 +1032,7 @@
           const fret = parseInt(c, 10);
           if (!pitches.has(tr) || isNaN(fret)) return;
           // guitar and bass are written an octave above how they sound
-          const midi = pitches.get(tr) + fret + (inst === "vocals" ? 0 : 12);
-          const [letter, acc] = SPELL[midi % 12];
-          const oct = Math.floor(midi / 12) - 1;
-          key = { key: `${letter}${acc}/${oct}`, acc, line: `${letter}/${oct}`, midi };
+          key = spell(pitches.get(tr) + fret + (inst === "vocals" ? 0 : 12));
         }
         if (!events.has(s)) events.set(s, []);
         const arr = events.get(s);
@@ -879,14 +1053,14 @@
     for (const sys of systems) {
       if (!sys.staff) continue;
       sys.staff.innerHTML = "";
-      const W = sys.width + charW, H = Math.ceil(112 * scale);  // room for ledger lines above/below
+      const W = sys.width + charW, H = Math.ceil(100 * scale);  // room for ledger lines above/below
       sys.staff.style.height = H + "px";
       const renderer = new VF.Renderer(sys.staff, VF.Renderer.Backends.SVG);
       renderer.resize(W, H);
       const ctx = renderer.getContext();
       ctx.scale(scale, scale);
       ctx.setFillStyle(color); ctx.setStrokeStyle(color);
-      const stave = new VF.Stave(0, -4, (sys.width - charW / 2) / scale);
+      const stave = new VF.Stave(0, -14, (sys.width - charW / 2) / scale);
       stave.setBegBarType(VF.Barline.type.NONE).setEndBarType(VF.Barline.type.NONE);
       stave.addClef(clef, "default", clefMod);
       stave.setStyle({ fillStyle: color, strokeStyle: color });
@@ -932,7 +1106,7 @@
         const beatGroups = [];
         onsets.forEach((s, k) => {
           const next = k + 1 < onsets.length ? onsets[k + 1] : b;
-          const [len, d] = fitDur(next - s);
+          const [len, d] = fitDur(lengths.has(s) ? Math.min(lengths.get(s), next - s) : next - s);
           const keys = events.get(s).slice().sort((x, y) => (x.midi || 0) - (y.midi || 0));
           const note = new VF.StaveNote({ keys: keys.map((k2) => k2.key), duration: d, clef, autoStem: !drums, stemDirection: drums ? 1 : undefined });
           keys.forEach((k2, i) => {
@@ -945,6 +1119,15 @@
           });
           if (d.endsWith("d")) VF.Dot.buildAndAttach([note], { all: true });
           place(note, s, colOfStep(sys, s));
+          if (lengths.has(s)) {  // sung melody: rests until the next note
+            for (let p = s + len; p < next;) {
+              const [rl, rd] = fitDur(next - p);
+              const r = new VF.StaveNote({ keys: [restKey], duration: rd + "r", clef });
+              if (rd.endsWith("d")) VF.Dot.buildAndAttach([r], { all: true });
+              place(r, p, colOfStep(sys, p));
+              p += rl;
+            }
+          }
           if (len < 4) {
             const beat = Math.floor((s - a) / 4);
             const last = beatGroups[beatGroups.length - 1];
@@ -985,7 +1168,7 @@
     return sys.end - 1;
   }
   function onSystemClick(e, sys) {
-    const rect = sys.el.querySelector("pre").getBoundingClientRect();
+    const rect = sys.el.getBoundingClientRect();
     const col = Math.floor((e.clientX - rect.left) / charW);
     seek(Math.max(0, tabStepTime(stepOfCol(sys, col))));
   }
@@ -1011,6 +1194,7 @@
 
     if (!player.doc) return;
     const step = tabStepAt(now + 0.02);
+    tickLyrics(step);
     if (step === lastStep && !force) return;
     if (lastStep !== null) (player.noteEls.get(lastStep) || []).forEach((b) => b.classList.remove("now"));
     lastStep = step;
@@ -1078,6 +1262,7 @@
     const dlg = $("#tabDialog");
     let nudgeTimer = null;
     $("#editTabBtn").onclick = () => {
+      if (player.instrument === "vocals") { openLyricsDialog(); return; }
       if (!player.doc) return;
       $("#tabText").value = player.doc.text || "";
       $("#offsetInput").value = player.doc.offset_steps || 0;
@@ -1375,6 +1560,7 @@
   setupEditor();
   setupRecording();
   setupSongDialog();
+  setupLyricsDialog();
   window.addEventListener("hashchange", route);
   route();
   requestAnimationFrame(loop);

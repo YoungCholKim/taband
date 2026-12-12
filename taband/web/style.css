@@ -160,6 +160,11 @@ button:focus-visible, .btn:focus-visible, .drop:focus-visible { outline: 2px sol
 .system .chordrow { position: relative; z-index: 1; height: 1.45em; font: 700 15px/1.45 var(--sans); }
 .system .chordrow .chord { position: absolute; top: 0; color: var(--accent); white-space: nowrap; }
 .system .chordrow .chord.carried { opacity: 0.55; }
+.system .tabpart.vocalnums pre { padding-top: 12px; }
+.system .lyricrow { position: relative; z-index: 1; height: 1.6em; margin-top: 2px; font: 15px/1.6 var(--sans); }
+.system .lyricrow .syl { position: absolute; top: 0; white-space: nowrap; color: var(--text); transition: color 0.1s; }
+.system .lyricrow .syl.now { color: var(--note-now); font-weight: 700; }
+.system .lyricrow .lyricnote { position: absolute; left: 0; right: 0; color: var(--muted); font-size: 0.9rem; white-space: normal; }
 .system .chordrow .chord.tight { top: -0.9em; font-size: 12px; }
 .system pre {
   margin: 0; padding-top: 10px; font: 15px/1.35 var(--mono); color: var(--tab-dash);
@@ -203,7 +208,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
   border: 1px solid var(--line); border-radius: 8px; padding: 10px; white-space: pre; overflow-x: auto;
 }
 .stack { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0; font-weight: 600; }
-.stack input, .dialog textarea#songMemoInput {
+.stack input, .dialog textarea#songMemoInput, .dialog textarea#lyricsText {
   font: 15px/1.45 var(--sans); background: var(--bg); color: var(--text); white-space: pre-wrap;
   border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; width: 100%;
 }

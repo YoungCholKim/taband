@@ -8,9 +8,12 @@ Engines and licences:
   Beat This! (CPJKU, MIT)       beat + downbeat tracking -> correct bar lines
   Basic Pitch (Spotify, Apache-2.0)  polyphonic notes for guitar/keys (chords)
   tuttut (MIT)                  playable string/fret choice (HMM fingering)
+  Whisper (OpenAI, MIT)         lyrics from the vocal stem, timed to the melody
 
 Demucs and Beat This! pull in PyTorch (~1-2 GB). Model weights download on first
-use from dl.fbaipublicfiles.com (Demucs) and cloud.cp.jku.at (Beat This!).
+use from dl.fbaipublicfiles.com (Demucs), cloud.cp.jku.at (Beat This!) and
+openaipublic.azureedge.net (Whisper; "small" model ~460 MB, set TABAND_WHISPER_MODEL
+to tiny/base/medium/large-v3-turbo to trade speed for accuracy).
 """
 
 import argparse
@@ -30,6 +33,7 @@ def main():
     ap.add_argument("--no-beat-this", action="store_true")
     ap.add_argument("--no-basic-pitch", action="store_true")
     ap.add_argument("--no-tuttut", action="store_true")
+    ap.add_argument("--no-whisper", action="store_true", help="skip automatic lyrics")
     args = ap.parse_args()
 
     if not args.no_demucs:
@@ -45,6 +49,8 @@ def main():
         # tuttut's only extra dependency (eel) is for its own GUI, which TaBand does not use
         pip("pretty_midi")
         pip("--no-deps", "tuttut")
+    if not args.no_whisper:
+        pip("openai-whisper")
     print("\nDone. Restart TaBand; the home screen lists the engines it found.")
 
 

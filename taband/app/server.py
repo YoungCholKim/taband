@@ -58,7 +58,7 @@ def health():
         "ok": True,
         "demucs": separation.demucs_available(),
         "demucs_model": separation.DEMUCS_MODEL,
-        "engines": transcribe.available_engines(),
+        "engines": {**transcribe.available_engines(), "whisper": jobs.lyrics_mod.available()},
         "instruments": list(jobs.INSTRUMENTS),
         "max_upload_mb": MAX_UPLOAD_MB,
     }
@@ -182,6 +182,54 @@ def get_chords(job_id: str):
         return jobs.get_chords(job_id)
     except (ValueError, OSError) as exc:
         raise HTTPException(422, str(exc))
+
+
+class LyricsIn(BaseModel):
+    text: str
+
+
+def _lyrics_call(fn, *args):
+    try:
+        return fn(*args)
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.get("/api/jobs/{job_id}/lyrics")
+def get_lyrics(job_id: str):
+    _ready(job_id)
+    return _lyrics_call(jobs.get_lyrics, job_id)
+
+
+@app.put("/api/jobs/{job_id}/lyrics")
+def put_lyrics(job_id: str, body: LyricsIn):
+    _ready(job_id)
+    return _lyrics_call(jobs.set_lyrics, job_id, body.text)
+
+
+class RecogniseIn(BaseModel):
+    language: Optional[str] = None
+
+
+@app.post("/api/jobs/{job_id}/lyrics/recognise")
+def recognise_lyrics(job_id: str, body: RecogniseIn):
+    _ready(job_id)
+    lang = (body.language or "").strip().lower() or None
+    if lang and (len(lang) > 3 or not lang.isalpha()):
+        raise HTTPException(400, "language must be a code like ko, en, ja")
+    return _lyrics_call(jobs.recognise_lyrics, job_id, lang)
+
+
+@app.delete("/api/jobs/{job_id}/lyrics")
+def reset_lyrics(job_id: str):
+    _ready(job_id)
+    return _lyrics_call(jobs.reset_lyrics, job_id)
+
+
+@app.get("/api/jobs/{job_id}/lyrics.txt", response_class=PlainTextResponse)
+def download_lyrics(job_id: str):
+    _ready(job_id)
+    return _lyrics_call(jobs.get_lyrics, job_id, False)["text"] + "\n"
 
 
 @app.get("/api/jobs/{job_id}/tabtext/{instrument}", response_class=PlainTextResponse)

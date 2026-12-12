@@ -83,3 +83,26 @@ def test_chords_from_triads():
     steps = [round(i * step, 4) for i in range(16 * len(progression))]
     names = [c["name"] for c in detect(y, sr, steps)]
     assert names == [name for name, _ in progression]
+
+
+def test_lyrics_syllables_and_order():
+    from app.lyrics import place_in_order, syllables
+
+    assert syllables("사랑해") == ["사", "랑", "해"]
+    assert syllables("밤에,") == ["밤", "에,"]
+    assert syllables("beau-ti-ful") == ["beau-", "ti-", "ful"]
+    assert syllables("hello") == ["hello"]
+    items = place_in_order("사랑 _ 해 my love", [0, 4, 8, 12, 16, 20])
+    assert [(i["step"], i["text"]) for i in items] == [(0, "사"), (4, "랑"), (12, "해"), (16, "my"), (20, "love")]
+
+
+def test_lyrics_retime_keeps_recognised_timing():
+    from app.lyrics import place_timed, retime
+
+    steps = [i * 0.125 for i in range(200)]  # 8 steps per second
+    auto = [{"start": 1.0, "end": 1.4, "text": "Hello"}, {"start": 1.5, "end": 2.0, "text": "world"}]
+    onsets = [8, 12, 16, 40, 44, 48]
+    words = retime("Hello world 사랑해", auto)
+    assert words[0]["start"] == 1.0 and words[2].get("seq")
+    items = place_timed(words, onsets, steps)
+    assert [(i["step"], i["text"]) for i in items] == [(8, "Hello"), (12, "world"), (16, "사"), (40, "랑"), (44, "해")]

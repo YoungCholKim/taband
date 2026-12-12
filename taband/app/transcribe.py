@@ -200,8 +200,11 @@ def _notes_basic_pitch(path_wav, step_times, lo, hi):
     return sorted(set(notes))
 
 
-def _notes_pyin(stem, sr, step_times, fmin, fmax):
-    """Monophonic transcription: pYIN pitch + onsets, quantised to the grid."""
+def _notes_pyin(stem, sr, step_times, fmin, fmax, with_end=False):
+    """Monophonic transcription: pYIN pitch + onsets, quantised to the grid.
+
+    Returns [(step, midi)], or [(step, midi, end_step)] with ``with_end``.
+    """
     import librosa
 
     target_sr = 11025 if fmax < 600 else 22050
@@ -255,10 +258,16 @@ def _notes_pyin(stem, sr, step_times, fmin, fmax):
         # a "start" with the same pitch that is not a real attack is a continuation
         if m == prev_pitch and st[s] < prev_end and s not in onset_steps:
             continue
-        notes.append((s, m))
         prev_pitch = m
         voiced_run = np.nonzero(~voiced_mask & (frame_times > t0))[0]
         prev_end = frame_times[voiced_run[0]] if len(voiced_run) else frame_times[-1]
+        if with_end:
+            end = int(_time_to_step(np.asarray([prev_end]), step_times)[0])
+            notes.append((s, m, max(s + 1, end)))
+        else:
+            notes.append((s, m))
+    if with_end:  # a note ends where the next one starts at the latest
+        notes = [(s, m, min(e, notes[k + 1][0]) if k + 1 < len(notes) else e) for k, (s, m, e) in enumerate(notes)]
     return notes
 
 
@@ -385,6 +394,28 @@ def transcribe_pitched(kind, stem, sr, step_times, wav_path=None, instrument=Non
         events = _assign_frets(notes, tuning, max_fret)
     tab = build_tab(kind, events, len(step_times) - 1, measure_starts=measure_starts)
     return tab, " + ".join(used)
+
+
+# ------------------------------------------------------------------------ vocals
+def transcribe_vocals(stem, sr, step_times, measure_starts=None):
+    """Sung melody as notes with lengths (shown as a staff, not a tab)."""
+    import librosa
+
+    notes = _notes_pyin(stem, sr, step_times, librosa.note_to_hz("E2"), librosa.note_to_hz("C6"), with_end=True)
+    total = len(step_times) - 1
+    cells, durs = [None] * total, [None] * total
+    for s, m, e in notes:
+        if 0 <= s < total:
+            cells[s] = str(m)
+            durs[s] = int(max(1, min(e, total) - s))
+    bars = sorted(set(b for b in (measure_starts or range(0, total, 16)) if b < total)) or [0]
+    tab = {
+        "kind": "vocals",
+        "total_steps": total,
+        "measure_starts": bars,
+        "tracks": [{"name": "Vox", "type": "pitch", "cells": cells, "durations": durs}],
+    }
+    return tab, "pyin"
 
 
 # ------------------------------------------------------------------------- drums

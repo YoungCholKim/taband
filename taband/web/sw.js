@@ -1,5 +1,5 @@
 /* App-shell cache: the UI opens offline; songs and API calls always go to the server. */
-const CACHE = "taband-shell-v5";
+const CACHE = "taband-shell-v6";
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {

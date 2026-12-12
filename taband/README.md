@@ -11,6 +11,7 @@ Runs in a web browser, on phones (PWA) and on the desktop (native window). The o
 - **Stem separation** with [Demucs](https://github.com/facebookresearch/demucs) when installed: drums / bass / guitar / piano / vocals / other. Without it a built-in splitter is used (drums / bass / rest, rough).
 - **Mute your part**: plays everything except the instrument you pick. The "My part" slider can blend the original part back in as a guide.
 - **Automatic tab**: guitar (6-string), bass (4-string), drum and vocal-melody tabs on a 16th-note grid that follows the detected beat; a cursor tracks playback.
+- **Vocals: melody + lyrics instead of tab**: the sung melody is shown on a staff with the lyrics under the notes; the syllable being sung lights up. Lyrics are recognised automatically (Whisper; each sung phrase in its own language, so Korean verses with an English hook work) or typed in — corrected words keep the recognised timing, new ones go onto the following notes.
 - **Chord symbols** (C, Am, G7 …) above the tab for every part, detected from the harmonic stems.
 - **Standard notation**: tick *Notation* to show a staff above the tab, note for note in the same columns (rendered with [VexFlow](https://github.com/vexflow/vexflow), MIT, bundled for offline use).
 - **Practice tools**: speed 50–125% (pitch preserved), A–B loop, click the tab to seek, auto-scroll, switch parts while playing.
@@ -36,6 +37,9 @@ pip install pywebview                 # optional: native desktop window
 | [Beat This!](https://github.com/CPJKU/beat_this) | beats + downbeats → real bar lines, 3/4 and 6/8 | MIT | librosa (assumes 4/4) |
 | [Basic Pitch](https://github.com/spotify/basic-pitch) | polyphonic notes (guitar/keys chords) | Apache-2.0 | pYIN (single notes) |
 | [tuttut](https://github.com/natecdr/tuttut) | playable string/fret choice (HMM) | MIT | built-in hand-position search |
+| [Whisper](https://github.com/openai/whisper) | lyrics from the vocal stem, word timing → notes | MIT | type the lyrics yourself |
+
+Lyrics settings: `TABAND_WHISPER_MODEL` (default `small`; `medium` or `large-v3-turbo` are more accurate on singing but slower), `TABAND_WHISPER_LANG` (e.g. `ko`) to force one language. The lyrics window can also re-run recognition with a chosen language.
 
 Chords use a built-in chroma-template + HMM recogniser (no extra download).
 

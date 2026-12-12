@@ -10,6 +10,8 @@ Layout of a job folder::
     audio/original.mp3
     tabs/<instrument>.json     transcribed or user-supplied tab
     chords.json            chord symbols per beat (shared by every instrument)
+    lyrics.auto.json       words recognised in the vocal stem (with times)
+    lyrics.custom.json     lyrics typed by the user
 """
 
 import json
@@ -23,6 +25,7 @@ import uuid
 
 import numpy as np
 
+from . import lyrics as lyrics_mod
 from . import separation, transcribe
 from .tabformat import parse_tab, to_text
 
@@ -36,7 +39,7 @@ INSTRUMENTS = {
     "guitar": ("guitar", "other", "guitar"),
     "drums": ("drums", None, "drums"),
     "piano": ("piano", "other", "guitar"),
-    "vocals": ("vocals", None, "guitar"),
+    "vocals": ("vocals", None, "vocals"),
     "other": ("other", None, "guitar"),
 }
 
@@ -241,6 +244,12 @@ def process_job(job_id):
             get_tab(job_id, meta["instrument"])
         except ValueError as exc:  # instrument not separable with this method
             progress(None, str(exc))
+        if meta["instrument"] == "vocals" and lyrics_mod.available():
+            progress(0.88, "Writing down lyrics")
+            try:
+                get_lyrics(job_id)
+            except Exception:
+                traceback.print_exc()
         progress(0.93, "Finding chords")
         try:
             get_chords(job_id)
@@ -271,14 +280,26 @@ def get_tab(job_id, instrument):
     if os.path.exists(custom):
         return _load_json(custom)
     path = _tab_path(job_id, instrument)
-    if os.path.exists(path):
-        return _load_json(path)
+
+    def cached():
+        if not os.path.exists(path):
+            return None
+        doc = _load_json(path)
+        # songs made before vocals had their own (melody) format are redone once
+        if kind == "vocals" and doc["tab"].get("kind") != "vocals":
+            return None
+        return doc
+
+    doc = cached()
+    if doc:
+        return doc
 
     import soundfile as sf
 
     with WORKER.lock(f"{job_id}:{instrument}"):
-        if os.path.exists(path):
-            return _load_json(path)
+        doc = cached()
+        if doc:
+            return doc
         wav = os.path.join(job_dir(job_id), "stems", stem + ".wav")
         data, sr = sf.read(wav, dtype="float32", always_2d=True)
         data = data.T
@@ -286,6 +307,8 @@ def get_tab(job_id, instrument):
         bars = meta["grid"].get("measure_starts")
         if kind == "drums":
             tab, engine = transcribe.transcribe_drums(data, sr, steps, measure_starts=bars)
+        elif kind == "vocals":
+            tab, engine = transcribe.transcribe_vocals(data, sr, steps, measure_starts=bars)
         else:
             tab, engine = transcribe.transcribe_pitched(kind, data, sr, steps, wav_path=wav,
                                                          instrument=instrument, measure_starts=bars)
@@ -306,7 +329,9 @@ def get_tab(job_id, instrument):
 
 def set_custom_tab(job_id, instrument, text, offset_steps=0):
     meta = read_meta(job_id)
-    stem, _ = stem_for(meta, instrument)
+    stem, kind = stem_for(meta, instrument)
+    if kind == "vocals":
+        raise ValueError("Vocals use lyrics, not tab.")
     tab = parse_tab(text)
     if not tab["tracks"] or tab["total_steps"] == 0:
         raise ValueError("No tab lines found. Lines look like: G|--3--5--|")
@@ -365,6 +390,83 @@ def get_chords(job_id):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(doc, f)
         return doc
+
+
+# ----------------------------------------------------------------------- lyrics
+def _lyrics_path(job_id, which):
+    return os.path.join(job_dir(job_id), f"lyrics.{which}.json")
+
+
+def _auto_lyrics(job_id, compute=True, language=None, force=False):
+    path = _lyrics_path(job_id, "auto")
+    if os.path.exists(path) and not force:
+        return _load_json(path)
+    if not compute or not lyrics_mod.available():
+        return None
+    import soundfile as sf
+
+    with WORKER.lock(f"{job_id}:lyrics"):
+        if os.path.exists(path) and not force:
+            return _load_json(path)
+        meta = read_meta(job_id)
+        stem, _ = stem_for(meta, "vocals")
+        data, sr = sf.read(os.path.join(job_dir(job_id), "stems", stem + ".wav"), dtype="float32", always_2d=True)
+        doc = lyrics_mod.recognise(data.T, sr, language=language)
+        doc["engine"] = lyrics_mod.engine_name()
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        return doc
+
+
+def get_lyrics(job_id, compute=True):
+    """Lyrics laid under the vocal melody: {source, text, items: [{step, text}], ...}."""
+    meta = read_meta(job_id)
+    steps = meta["grid"]["step_times"]
+    vocal = get_tab(job_id, "vocals")["tab"]
+    onsets = [i for i, c in enumerate(vocal["tracks"][0]["cells"]) if c]
+    auto = _auto_lyrics(job_id, compute)
+    custom_path = _lyrics_path(job_id, "custom")
+    out = {"has_auto": bool(auto and auto.get("words")), "can_auto": lyrics_mod.available(),
+           "language": (auto or {}).get("language")}
+    if os.path.exists(custom_path):
+        text = _load_json(custom_path)["text"]
+        if out["has_auto"]:
+            items = lyrics_mod.place_timed(lyrics_mod.retime(text, auto["words"]), onsets, steps)
+        else:
+            items = lyrics_mod.place_in_order(text, onsets)
+        out.update(source="custom", engine="user", text=text, items=items)
+    elif auto:
+        out.update(source="auto", engine=auto.get("engine"), text=auto.get("text", ""),
+                   items=lyrics_mod.place_timed(auto.get("words", []), onsets, steps))
+    else:
+        out.update(source="none", engine=None, text="", items=[])
+    return out
+
+
+def set_lyrics(job_id, text):
+    text = (text or "").replace("\r\n", "\n").strip()[:20000]
+    path = _lyrics_path(job_id, "custom")
+    if not text:
+        raise ValueError("Lyrics are empty.")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"text": text}, f, ensure_ascii=False)
+    return get_lyrics(job_id, compute=False)
+
+
+def recognise_lyrics(job_id, language=None):
+    """Run speech recognition again (e.g. with the language set by the user)."""
+    if not lyrics_mod.available():
+        raise ValueError("Automatic lyrics need Whisper: python install_engines.py")
+    _auto_lyrics(job_id, language=language or None, force=True)
+    return get_lyrics(job_id)
+
+
+def reset_lyrics(job_id):
+    try:
+        os.remove(_lyrics_path(job_id, "custom"))
+    except FileNotFoundError:
+        pass
+    return get_lyrics(job_id)
 
 
 WORKER = Worker()
