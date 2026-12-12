@@ -190,6 +190,7 @@ button:focus-visible, .btn:focus-visible, .drop:focus-visible { outline: 2px sol
 .time { font: 12px var(--mono); color: var(--muted); min-width: 3.2em; text-align: center; }
 .controls { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 6px auto; }
 .mixrow { display: flex; gap: 16px; }
+.partwarn { margin: 0 0 6px; font-size: 0.85rem; color: var(--error); text-align: center; }
 .mixmode { justify-content: center; margin: 2px 0 6px; gap: 6px; }
 .mixmode .chip { min-height: 30px; padding: 3px 12px; font-size: 0.88rem; }
 .ctl { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }

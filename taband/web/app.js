@@ -3,6 +3,8 @@
   "use strict";
 
   const API = "";  // same origin as the page
+  const BUILD = "2026-12-12.10";  // shown on the home screen, so you can tell which version is loaded
+  console.info("TaBand build", BUILD);
   const $ = (s) => document.querySelector(s);
   const store = {
     get(k, d) { try { const v = localStorage.getItem("taband." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -43,7 +45,8 @@
       "player.follow": "자동 스크롤", "player.editTab": "내 악보 넣기 / 편집", "player.download": ".tab 받기",
       "player.speed": "속도", "player.band": "반주", "player.mine": "내 파트",
       "player.muted": "(묵음)", "player.guide": "(가이드)",
-      "mix.band": "반주만", "mix.full": "원곡", "mix.solo": "내 파트만", "player.solo": "(솔로)",
+      "mix.band": "반주만", "mix.full": "원곡", "mix.solo": "내 파트만",
+      "mix.quiet": "이 곡에서 분리된 {inst} 소리가 거의 없습니다 ({db} dB). 분리기가 다른 트랙(예: 기타 악기)에 넣었을 수 있어요 — 위에서 다른 파트를 골라 들어보세요.", "player.solo": "(솔로)",
       "player.loadingTab": "악보를 만드는 중… (처음 한 번만 시간이 걸립니다)",
       "player.noTab": "이 파트의 악보를 만들 수 없습니다.",
       "src.auto": "자동 채보", "src.custom": "내 악보",
@@ -108,7 +111,8 @@
       "player.follow": "Follow", "player.editTab": "Use my tab / edit", "player.download": "Download .tab",
       "player.speed": "Speed", "player.band": "Band", "player.mine": "My part",
       "player.muted": "(muted)", "player.guide": "(guide)",
-      "mix.band": "Band only", "mix.full": "Original", "mix.solo": "My part only", "player.solo": "(solo)",
+      "mix.band": "Band only", "mix.full": "Original", "mix.solo": "My part only",
+      "mix.quiet": "The separated {inst} track is nearly silent in this song ({db} dB). The separator may have put it in another track (e.g. Other) - try another part above.", "player.solo": "(solo)",
       "player.loadingTab": "Transcribing… (only slow the first time)",
       "player.noTab": "No tab available for this part.",
       "src.auto": "Auto transcription", "src.custom": "My tab",
@@ -373,7 +377,7 @@
     const names = [["beat_this", "Beat This!"], ["basic_pitch", "Basic Pitch"], ["tuttut", "tuttut"], ["whisper", "Whisper"]]
       .filter(([k]) => eng[k]).map(([, n]) => n);
     $("#engineNote").textContent = (health.demucs ? t("engine.demucs") : t("engine.none")) + " "
-      + (names.length ? t("engine.extra") + " " + names.join(" · ") : t("engine.install"));
+      + (names.length ? t("engine.extra") + " " + names.join(" · ") : t("engine.install")) + ` · build ${BUILD}`;
     document.querySelector('[data-method="demucs"]').disabled = !health.demucs;
     if (!health.demucs && NEEDS_DEMUCS.has(chosenInstrument)) chosenInstrument = "bass";
     renderInstrumentChips();
@@ -517,7 +521,8 @@
       back.volume = 1; guide.volume = 1;
       gainBack.gain.value = vb; gainGuide.gain.value = vg;
     } else { back.volume = vb; guide.volume = vg; }
-    guide.muted = vg === 0;
+    back.muted = false; guide.muted = false;  // levels are set above; never leave a track muted
+    showPartWarning();
     $("#guideState").textContent = vg === 0 ? t("player.muted") : vb === 0 ? t("player.solo") : t("player.guide");
     // light the matching listen button (none while the sliders are somewhere in between)
     const mode = vg === 0 && vb > 0 ? "band" : vb === 0 && vg > 0 ? "solo" : vb === 1 && vg === 1 ? "full" : null;
@@ -527,13 +532,37 @@
     });
   }
   const isPlaying = () => !back.paused && !back.ended;
+
+  // Say so when the separated part is (nearly) empty - then "My part only" really is quiet.
+  function showPartWarning() {
+    const el = $("#partWarn");
+    const info = player.meta?.instruments?.find((i) => i.name === player.instrument);
+    const quiet = info && typeof info.level_db === "number" && info.level_db < -45;
+    const listening = parseFloat($("#guideVol").value) > 0;
+    el.hidden = !(quiet && listening);
+    if (!el.hidden) el.textContent = t("mix.quiet").replace("{inst}", t("inst." + player.instrument)).replace("{db}", Math.round(info.level_db));
+  }
   async function play() {
     ensureAudioGraph();
-    if (actx && actx.state === "suspended") await actx.resume();
     guide.currentTime = back.currentTime;
-    try { await back.play(); } catch (e) { toast(e.message); return; }
-    guide.play().catch(() => {});
+    // Start both tracks right here, inside the click. Awaiting anything first would make
+    // stricter browsers (Safari/WebKit, Firefox) treat the second play() as autoplay and
+    // refuse it - the part track would then stay silent.
+    if (actx && actx.state === "suspended") actx.resume().catch(() => {});
+    const started = back.play();
+    guide.play().catch((e) => console.warn("part track did not start:", e.name));
+    try { await started; } catch (e) { toast(e.message); guide.pause(); return; }
     updatePlayBtn();
+  }
+  // If the part track ever stops while the band plays (refused start, buffering hiccup),
+  // put it back in place and start it again.
+  let lastKick = 0;
+  function keepGuidePlaying(force = false) {
+    if (!isPlaying() || !guide.paused || guide.ended || !guide.src) return;
+    if (!force && performance.now() - lastKick < 1000) return;
+    lastKick = performance.now();
+    guide.currentTime = back.currentTime;
+    guide.play().catch(() => {});
   }
   function pause() { back.pause(); guide.pause(); updatePlayBtn(); if (rec.active) stopRecording(); }
   function seek(sec) {
@@ -606,6 +635,7 @@
       if (wasPlaying) play();
     }, { once: true });
     updatePartTools();
+    showPartWarning();
     if (name === "vocals") loadLyrics(meta);
     await loadTab();
   }
@@ -1199,6 +1229,7 @@
     const L = player.loop;
     if (L.on && isPlaying() && now >= L.b) seek(L.a);
 
+    keepGuidePlaying();
     // keep the guide track aligned with the backing track
     if (isPlaying() && !guide.paused && performance.now() - lastSync > 1000 && Math.abs(guide.currentTime - now) > 0.08) {
       guide.currentTime = now;
@@ -1336,6 +1367,7 @@
       if (!b) return;
       [$("#backVol").value, $("#guideVol").value] = MIX[b.dataset.mix];
       applyVolumes();
+      keepGuidePlaying(true);  // this click may be what a strict browser needs to start it
     });
     back.addEventListener("ended", () => { guide.pause(); updatePlayBtn(); if (rec.active) stopRecording(); });
     back.addEventListener("pause", updatePlayBtn);

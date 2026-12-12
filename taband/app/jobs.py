@@ -101,12 +101,39 @@ def stem_for(meta, instrument):
     raise ValueError(f"'{instrument}' is not available with separator {meta.get('method')}")
 
 
+def stem_levels(job_id):
+    """Loudness (dBFS, RMS) of each separated stem, cached in meta. Lets the player say when the
+    part you picked came out (nearly) empty, e.g. guitar that the separator put in "other"."""
+    meta = read_meta(job_id)
+    if meta.get("stem_levels"):
+        return meta["stem_levels"]
+    import soundfile as sf
+
+    levels = {}
+    for name in meta.get("stems", []):
+        try:
+            data, _ = sf.read(os.path.join(job_dir(job_id), "stems", name + ".wav"), dtype="float32", always_2d=True)
+        except (OSError, RuntimeError):
+            continue
+        rms = float(np.sqrt(np.mean(np.square(data, dtype=np.float64)))) if data.size else 0.0
+        levels[name] = round(20 * np.log10(max(rms, 1e-9)), 1)
+    if levels:
+        _update(job_id, stem_levels=levels)
+    return levels
+
+
 def available_instruments(meta):
+    levels = {}
+    if meta.get("status") == "done":
+        try:
+            levels = stem_levels(meta["id"])
+        except (KeyError, OSError):
+            pass
     out = []
     for name in INSTRUMENTS:
         try:
             stem, kind = stem_for(meta, name)
-            out.append({"name": name, "stem": stem, "tab_kind": kind})
+            out.append({"name": name, "stem": stem, "tab_kind": kind, "level_db": levels.get(stem)})
         except ValueError:
             pass
     return out
