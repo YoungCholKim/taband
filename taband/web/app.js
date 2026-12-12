@@ -510,8 +510,13 @@
   }
   function applyVolumes() {
     const vb = parseFloat($("#backVol").value), vg = parseFloat($("#guideVol").value);
-    if (gainBack) { gainBack.gain.value = vb; gainGuide.gain.value = vg; }
-    else { back.volume = vb; guide.volume = vg; }
+    if (gainBack) {
+      // Levels live in the Web Audio gains now. The elements' own volume still scales what
+      // they feed into the graph, so a 0 left over from before the graph existed (the part
+      // slider starts at 0) would keep that track silent forever - reset both to full.
+      back.volume = 1; guide.volume = 1;
+      gainBack.gain.value = vb; gainGuide.gain.value = vg;
+    } else { back.volume = vb; guide.volume = vg; }
     guide.muted = vg === 0;
     $("#guideState").textContent = vg === 0 ? t("player.muted") : vb === 0 ? t("player.solo") : t("player.guide");
     // light the matching listen button (none while the sliders are somewhere in between)
