@@ -54,8 +54,12 @@ def main():
     ap = argparse.ArgumentParser(description="TaBand desktop")
     ap.add_argument("--lan", action="store_true", help="also serve phones/tablets on the same Wi-Fi")
     ap.add_argument("--browser", action="store_true", help="use the web browser instead of a window")
+    ap.add_argument("--max-upload-mb", type=int, default=None,
+                    help="largest song file accepted (default 1024, 0 = no limit)")
     args = ap.parse_args()
 
+    if args.max_upload_mb is not None:
+        os.environ["TABAND_MAX_UPLOAD_MB"] = str(args.max_upload_mb)
     port = free_port()
     server, url = start_server("0.0.0.0" if args.lan else "127.0.0.1", port)
     if args.lan:

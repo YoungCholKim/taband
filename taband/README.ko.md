@@ -58,7 +58,7 @@ pip install pywebview                 # 선택: 데스크탑 전용 창
 - 자동 채보는 연습용 초안입니다. 베이스처럼 한 음씩 연주하는 파트는 꽤 정확하고, 기타 화음·드럼은 대략적입니다.
 - 마디선은 Beat This!가 설치돼 있으면 모델이 검출한 다운비트를 쓰고, 없으면 곡의 시작과 저음 강세로 추정합니다(4/4 가정). 어긋나면 내 악보의 시작 위치로 맞추세요.
 - 업로드한 곡과 분리 결과는 `data/jobs/` 에 저장됩니다 (`TABAND_DATA` 환경 변수로 위치 변경). 저작권이 있는 음원은 개인 연습 용도로만 사용하세요.
-- 환경 변수: `TABAND_DEMUCS_MODEL`(기본 `htdemucs_6s`), `TABAND_DEVICE`(`cpu`/`cuda`/`mps`), `TABAND_MAX_UPLOAD_MB`(기본 80).
+- 환경 변수: `TABAND_DEMUCS_MODEL`(기본 `htdemucs_6s`), `TABAND_DEVICE`(`cpu`/`cuda`/`mps`), `TABAND_MAX_UPLOAD_MB`(기본 1024, 0이면 무제한 — `serve.py`/`desktop.py`의 `--max-upload-mb`로도 지정).
 
 ---
 

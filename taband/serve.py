@@ -36,6 +36,8 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     ap.add_argument("--lan", action="store_true", help="allow phones/tablets on the local network")
     ap.add_argument("--open", action="store_true", help="open the browser")
+    ap.add_argument("--max-upload-mb", type=int, default=None,
+                    help="largest song file accepted (default 1024, 0 = no limit)")
     args = ap.parse_args(argv)
 
     try:
@@ -43,6 +45,8 @@ def main(argv=None):
     except ImportError:
         sys.exit("Missing packages. Run:  pip install -r requirements-web.txt")
 
+    if args.max_upload_mb is not None:
+        os.environ["TABAND_MAX_UPLOAD_MB"] = str(args.max_upload_mb)
     host = args.host or ("0.0.0.0" if args.lan else "127.0.0.1")
     url = f"http://127.0.0.1:{args.port}/"
     print("=" * 56)

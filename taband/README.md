@@ -58,7 +58,7 @@ Keys: `Space` play/pause, `←`/`→` ±5 s, `L` A–B loop.
 - Auto transcription is a practice draft: fairly accurate for single-note lines such as bass, rough for guitar chords and drums.
 - Bar lines come from Beat This!'s detected downbeats when installed; otherwise they are guessed from the song's first entry and low-end accents (assuming 4/4). Shift your own tab's start if needed.
 - Uploads and stems are stored in `data/jobs/` (change with `TABAND_DATA`). Use copyrighted recordings for personal practice only.
-- Environment variables: `TABAND_DEMUCS_MODEL` (default `htdemucs_6s`), `TABAND_DEVICE` (`cpu`/`cuda`/`mps`), `TABAND_MAX_UPLOAD_MB` (default 80).
+- Environment variables: `TABAND_DEMUCS_MODEL` (default `htdemucs_6s`), `TABAND_DEVICE` (`cpu`/`cuda`/`mps`), `TABAND_MAX_UPLOAD_MB` (default 1024, 0 = no limit; also `--max-upload-mb` on `serve.py`/`desktop.py`).
 
 ---
 

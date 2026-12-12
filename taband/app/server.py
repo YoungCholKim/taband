@@ -16,7 +16,9 @@ from pydantic import BaseModel
 from . import jobs, separation, transcribe
 
 WEB_DIR = os.path.join(jobs.BASE_DIR, "web")
-MAX_UPLOAD_MB = int(os.environ.get("TABAND_MAX_UPLOAD_MB", "80"))
+# Upload size cap. WAV/FLAC files of a few minutes are easily 50-100 MB, so be generous;
+# set TABAND_MAX_UPLOAD_MB (or serve.py --max-upload-mb) to change it, 0 = no limit.
+MAX_UPLOAD_MB = int(os.environ.get("TABAND_MAX_UPLOAD_MB", "1024"))
 ALLOWED_EXT = {".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac"}
 
 
@@ -47,6 +49,7 @@ def health():
         "demucs_model": separation.DEMUCS_MODEL,
         "engines": transcribe.available_engines(),
         "instruments": list(jobs.INSTRUMENTS),
+        "max_upload_mb": MAX_UPLOAD_MB,
     }
 
 
@@ -72,10 +75,10 @@ def create_job(file: UploadFile = File(...), instrument: str = Form("bass"), met
             if not chunk:
                 break
             size += len(chunk)
-            if size > MAX_UPLOAD_MB << 20:
+            if MAX_UPLOAD_MB and size > MAX_UPLOAD_MB << 20:
                 out.close()
                 os.remove(tmp)
-                raise HTTPException(413, f"File larger than {MAX_UPLOAD_MB} MB")
+                raise HTTPException(413, f"File larger than {MAX_UPLOAD_MB} MB. Restart the server with --max-upload-mb <MB> (or TABAND_MAX_UPLOAD_MB) to allow bigger files.")
             out.write(chunk)
     job_id = jobs.WORKER.submit(tmp, name, instrument, method)
     return {"id": job_id}

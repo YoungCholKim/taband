@@ -194,14 +194,17 @@ def process_job(job_id):
         stems = {k: v[:, :length] for k, v in stems.items()}
         mix = sum(stems.values())
 
-        backings = {name: mix - s for name, s in stems.items()}
-        peak = max([float(np.max(np.abs(mix)))] + [float(np.max(np.abs(b))) for b in backings.values()])
+        # One shared gain keeps backing and guide tracks at matching levels. Backing
+        # tracks are built one at a time so long songs don't need every mix in memory.
+        peak = float(np.max(np.abs(mix)))
+        for s in stems.values():
+            peak = max(peak, float(np.max(np.abs(mix - s))))
         gain = 0.98 / peak if peak > 0.98 else 1.0
 
         for name, s in stems.items():
             sf.write(os.path.join(d, "stems", name + ".wav"), s.T, sr, subtype="PCM_16")
             _write_audio(os.path.join(d, "audio", f"stem_{name}.{AUDIO_EXT}"), s * gain, sr)
-            _write_audio(os.path.join(d, "audio", f"backing_{name}.{AUDIO_EXT}"), backings[name] * gain, sr)
+            _write_audio(os.path.join(d, "audio", f"backing_{name}.{AUDIO_EXT}"), (mix - s) * gain, sr)
         _write_audio(os.path.join(d, "audio", f"original.{AUDIO_EXT}"), mix * gain, sr)
 
         progress(0.8, "Detecting beats")

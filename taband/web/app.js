@@ -44,6 +44,7 @@
       "del.confirm": "이 곡을 삭제할까요?", "delete": "삭제",
       "loop.a": "A 지점 설정됨 — 다시 누르면 B", "loop.on": "구간 반복 켜짐", "loop.off": "구간 반복 꺼짐",
       "saved": "저장했습니다",
+      "tooBig": "파일이 너무 큽니다 ({size} MB, 최대 {max} MB). 서버를 `python serve.py --max-upload-mb 2048`처럼 더 큰 값으로 다시 실행하거나, 곡을 MP3로 변환해서 올려 주세요.",
       "needsDemucs": "Demucs 필요",
     },
     en: {
@@ -79,6 +80,7 @@
       "del.confirm": "Delete this song?", "delete": "Delete",
       "loop.a": "A set — press again for B", "loop.on": "Loop on", "loop.off": "Loop off",
       "saved": "Saved",
+      "tooBig": "File too large ({size} MB, limit {max} MB). Restart the server with a bigger limit, e.g. `python serve.py --max-upload-mb 2048`, or convert the song to MP3.",
       "needsDemucs": "needs Demucs",
     },
   };
@@ -166,9 +168,17 @@
     $("#startBtn").onclick = upload;
   }
 
+  function tooBigMessage(sizeBytes) {
+    return t("tooBig").replace("{size}", Math.ceil(sizeBytes / 1048576)).replace("{max}", health.max_upload_mb);
+  }
+
   function upload() {
     if (!chosenFile) return;
     $("#uploadError").textContent = "";
+    if (health.max_upload_mb && chosenFile.size > health.max_upload_mb * 1048576) {
+      $("#uploadError").textContent = tooBigMessage(chosenFile.size);
+      return;
+    }
     const fd = new FormData();
     fd.append("file", chosenFile);
     fd.append("instrument", chosenInstrument);
@@ -189,7 +199,8 @@
         location.hash = "#/job/" + body.id;
       } else {
         showView("home");
-        $("#uploadError").textContent = body.detail || xhr.statusText || "Upload failed";
+        $("#uploadError").textContent = xhr.status === 413 ? tooBigMessage(chosenFile.size)
+          : body.detail || xhr.statusText || "Upload failed";
       }
     };
     xhr.onerror = () => { showView("home"); $("#uploadError").textContent = "Network error"; };
