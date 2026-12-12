@@ -13,6 +13,7 @@ Runs in a web browser, on phones (PWA) and on the desktop (native window). The o
 - **Automatic tab**: bass (4-string), guitar (6-string) and drum tabs on a 16th-note grid that follows the detected beat; a cursor tracks playback.
 - **Practice tools**: speed 50–125% (pitch preserved), A–B loop, click the tab to seek, auto-scroll, switch parts while playing.
 - **Bring your own tab**: auto transcription is approximate — paste or load your own tab and nudge the sync with ◀ ▶. Download any tab as a `.tab` file.
+- **Record yourself**: ● Record plays the band and records you through the microphone; stopping saves the take with the song. Listen to or download it *with the band* or *you only* (saved as MP3 when ffmpeg is installed).
 - Korean / English UI, dark mode, phone layout.
 
 ### Install
@@ -51,6 +52,7 @@ Bass uses pYIN because it beat Basic Pitch on single-note lines in our tests. Dr
 2. When processing finishes the player opens. Press ▶: the band plays without your instrument and a cursor moves over the tab.
 3. Switch parts any time with the instrument buttons (separation runs only once).
 4. If the tab is off, use **Use my tab / edit** to paste your own.
+5. Press **● Record** to record a take; replay or download it from **Takes**. Headphones keep the band out of the mic.
 
 Keys: `Space` play/pause, `←`/`→` ±5 s, `L` A–B loop.
 
@@ -58,6 +60,7 @@ Keys: `Space` play/pause, `←`/`→` ±5 s, `L` A–B loop.
 - Auto transcription is a practice draft: fairly accurate for single-note lines such as bass, rough for guitar chords and drums.
 - Bar lines come from Beat This!'s detected downbeats when installed; otherwise they are guessed from the song's first entry and low-end accents (assuming 4/4). Shift your own tab's start if needed.
 - Uploads and stems are stored in `data/jobs/` (change with `TABAND_DATA`). Use copyrighted recordings for personal practice only.
+- Browsers only allow microphone recording on HTTPS or `localhost`; from other devices use an HTTPS address (e.g. `tailscale serve`). Input latency can make you sound a few tens of ms late in the *with band* file.
 - Environment variables: `TABAND_DEMUCS_MODEL` (default `htdemucs_6s`), `TABAND_DEVICE` (`cpu`/`cuda`/`mps`), `TABAND_MAX_UPLOAD_MB` (default 1024, 0 = no limit; also `--max-upload-mb` on `serve.py`/`desktop.py`).
 
 ---

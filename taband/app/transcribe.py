@@ -15,6 +15,7 @@ each with a built-in fallback:
 
 import importlib.util
 import logging
+import os
 import threading
 
 import numpy as np
@@ -62,7 +63,8 @@ def _beat_this(mix, sr):
 
     with _BEAT_LOCK:
         if _BEAT_MODEL is None:
-            _BEAT_MODEL = Audio2Beats(checkpoint_path="final0", device="cpu", dbn=False)
+            device = os.environ.get("TABAND_DEVICE") or "cpu"  # e.g. "cuda", same as Demucs
+            _BEAT_MODEL = Audio2Beats(checkpoint_path="final0", device=device, dbn=False)
         beats, downbeats = _BEAT_MODEL(_mono(mix).astype(np.float32), sr)
     return np.asarray(beats, dtype=float), np.asarray(downbeats, dtype=float)
 

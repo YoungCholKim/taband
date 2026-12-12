@@ -46,6 +46,16 @@
       "saved": "저장했습니다",
       "tooBig": "파일이 너무 큽니다 ({size} MB, 최대 {max} MB). 서버를 `python serve.py --max-upload-mb 2048`처럼 더 큰 값으로 다시 실행하거나, 곡을 MP3로 변환해서 올려 주세요.",
       "needsDemucs": "Demucs 필요",
+      "rec.start": "녹음", "rec.stop": "녹음 중", "rec.list": "녹음 목록", "rec.title": "내 녹음",
+      "rec.help": "녹음 버튼을 누르면 반주가 나오면서 마이크로 내 연주를 녹음합니다. 멈추면 자동으로 저장됩니다. 이어폰을 쓰면 반주가 마이크에 들어가지 않아 깔끔합니다.",
+      "rec.empty": "아직 녹음이 없습니다.", "rec.close": "닫기", "rec.take": "녹음",
+      "rec.mix": "반주와 함께", "rec.mic": "내 연주만", "rec.dlMix": "받기 (반주 포함)", "rec.dlMic": "받기 (내 연주만)",
+      "rec.del": "이 녹음을 삭제할까요?", "rec.saving": "녹음 저장 중…", "rec.saved": "녹음을 저장했습니다",
+      "rec.https": "녹음은 HTTPS 주소(또는 이 PC의 localhost)에서만 됩니다. https:// 주소로 접속해 주세요.",
+      "rec.denied": "마이크를 쓸 수 없습니다. 브라우저에서 마이크 권한을 허용해 주세요.",
+      "rec.unsupported": "이 브라우저는 녹음을 지원하지 않습니다.",
+      "rec.tooShort": "너무 짧아서 저장하지 않았습니다.",
+      "rec.from": "시작",
     },
     en: {
       "nav.library": "Library",
@@ -82,6 +92,16 @@
       "saved": "Saved",
       "tooBig": "File too large ({size} MB, limit {max} MB). Restart the server with a bigger limit, e.g. `python serve.py --max-upload-mb 2048`, or convert the song to MP3.",
       "needsDemucs": "needs Demucs",
+      "rec.start": "Record", "rec.stop": "Recording", "rec.list": "Takes", "rec.title": "My takes",
+      "rec.help": "Press Record to play the band and record yourself through the microphone. Stopping saves the take. Use headphones so the band doesn't leak into the mic.",
+      "rec.empty": "No takes yet.", "rec.close": "Close", "rec.take": "Take",
+      "rec.mix": "With band", "rec.mic": "Me only", "rec.dlMix": "Download (with band)", "rec.dlMic": "Download (me only)",
+      "rec.del": "Delete this take?", "rec.saving": "Saving take…", "rec.saved": "Take saved",
+      "rec.https": "Recording needs an HTTPS address (or localhost on this PC). Open the https:// address.",
+      "rec.denied": "Can't use the microphone. Allow microphone access in the browser.",
+      "rec.unsupported": "This browser can't record audio.",
+      "rec.tooShort": "Too short — not saved.",
+      "rec.from": "from",
     },
   };
   let lang = store.get("lang", (navigator.language || "ko").startsWith("ko") ? "ko" : "en");
@@ -309,7 +329,7 @@
     guide.play().catch(() => {});
     updatePlayBtn();
   }
-  function pause() { back.pause(); guide.pause(); updatePlayBtn(); }
+  function pause() { back.pause(); guide.pause(); updatePlayBtn(); if (rec.active) stopRecording(); }
   function seek(sec) {
     const d = duration();
     sec = Math.max(0, Math.min(d ? d - 0.05 : sec, sec));
@@ -346,6 +366,8 @@
     }
     player.loop = { a: null, b: null, on: false };
     updateLoopBtn();
+    $("#takesCount").textContent = "";
+    refreshTakes();
     selectPart(inst, true);
   }
 
@@ -689,7 +711,7 @@
     $("#speedSel").onchange = (e) => { back.playbackRate = guide.playbackRate = parseFloat(e.target.value); };
     $("#backVol").oninput = applyVolumes;
     $("#guideVol").oninput = applyVolumes;
-    back.addEventListener("ended", () => { guide.pause(); updatePlayBtn(); });
+    back.addEventListener("ended", () => { guide.pause(); updatePlayBtn(); if (rec.active) stopRecording(); });
     back.addEventListener("pause", updatePlayBtn);
     back.addEventListener("play", updatePlayBtn);
     back.addEventListener("durationchange", () => { $("#durTime").textContent = fmt(duration()); });
@@ -712,6 +734,191 @@
     applyVolumes();
   }
 
+  // ------------------------------------------------------------------ recording
+  // Two takes are recorded at once: "mic" (just you) and "mix" (you + what you hear).
+  const rec = { active: false, starting: false, stream: null, recorders: [], parts: {}, dest: null, micSrc: null, start: 0, t0: 0, timer: null, jobId: null };
+
+  function pickMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return "";
+    for (const m of ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"]) if (MediaRecorder.isTypeSupported(m)) return m;
+    return "";
+  }
+  const extFor = (mime) => (/mp4|aac/.test(mime) ? ".m4a" : /ogg/.test(mime) ? ".ogg" : ".webm");
+
+  function updateRecBtn() {
+    const b = $("#recBtn");
+    b.classList.toggle("on", rec.active);
+    b.setAttribute("aria-pressed", String(rec.active));
+    $("#recLabel").textContent = rec.active ? `${t("rec.stop")} ${fmt((performance.now() - rec.t0) / 1000)}` : t("rec.start");
+  }
+
+  async function startRecording() {
+    if (rec.active || rec.starting) return;
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { toast(t("rec.https")); return; }
+    if (!window.MediaRecorder) { toast(t("rec.unsupported")); return; }
+    rec.starting = true;
+    $("#recLabel").textContent = "…";
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) {
+      rec.starting = false;
+      updateRecBtn();
+      toast(t("rec.denied") + ` (${e.name})`);
+      return;
+    }
+    ensureAudioGraph();
+    if (actx && actx.state === "suspended") await actx.resume();
+    const streams = { mic: stream };
+    if (actx && actx.createMediaStreamDestination) {
+      rec.dest = actx.createMediaStreamDestination();
+      gainBack.connect(rec.dest);
+      gainGuide.connect(rec.dest);
+      rec.micSrc = actx.createMediaStreamSource(stream);
+      rec.micSrc.connect(rec.dest);  // not to the speakers: no feedback
+      streams.mix = rec.dest.stream;
+    }
+    const mime = pickMime();
+    rec.parts = {};
+    rec.recorders = Object.entries(streams).map(([kind, st]) => {
+      const r = new MediaRecorder(st, mime ? { mimeType: mime } : undefined);
+      rec.parts[kind] = [];
+      r.ondataavailable = (e) => { if (e.data && e.data.size) rec.parts[kind].push(e.data); };
+      return [kind, r];
+    });
+    rec.stream = stream;
+    rec.jobId = player.meta.id;
+    rec.instrument = player.instrument;
+    rec.start = back.currentTime;
+    rec.t0 = performance.now();
+    rec.recorders.forEach(([, r]) => r.start(1000));
+    rec.active = true;
+    rec.starting = false;
+    updateRecBtn();
+    rec.timer = setInterval(updateRecBtn, 500);
+    if (!isPlaying()) await play();
+  }
+
+  async function stopRecording() {
+    if (!rec.active) return;
+    rec.active = false;
+    clearInterval(rec.timer);
+    updateRecBtn();
+    const recorders = rec.recorders;
+    await Promise.all(recorders.map(([, r]) => new Promise((res) => {
+      if (r.state === "inactive") return res();
+      r.onstop = res; r.stop();
+    })));
+    rec.stream.getTracks().forEach((tr) => tr.stop());
+    if (rec.dest) {
+      try { gainBack.disconnect(rec.dest); gainGuide.disconnect(rec.dest); rec.micSrc.disconnect(); } catch { /* already gone */ }
+    }
+    rec.dest = rec.micSrc = rec.stream = null;
+    const secs = (performance.now() - rec.t0) / 1000;
+    if (secs < 1.5) { toast(t("rec.tooShort")); return; }
+    const fd = new FormData();
+    for (const [kind, r] of recorders) {
+      const type = r.mimeType || pickMime() || "audio/webm";
+      fd.append(kind, new Blob(rec.parts[kind], { type }), kind + extFor(type));
+    }
+    fd.append("instrument", rec.instrument || "");
+    fd.append("start", String(rec.start));
+    fd.append("duration", String(secs));
+    toast(t("rec.saving"));
+    try {
+      await api(`/api/jobs/${rec.jobId}/recordings`, { method: "POST", body: fd });
+      toast(t("rec.saved"));
+    } catch (e) { toast(e.message); }
+    if (player.meta && player.meta.id === rec.jobId) refreshTakes();
+  }
+
+  async function refreshTakes() {
+    const id = player.meta?.id;
+    if (!id) return [];
+    let takes = [];
+    try { takes = await api(`/api/jobs/${id}/recordings`); } catch { /* keep empty */ }
+    if (player.meta?.id !== id) return takes;
+    $("#takesCount").textContent = takes.length ? `(${takes.length})` : "";
+    if ($("#takesDialog").open) renderTakes(takes);
+    return takes;
+  }
+
+  function renderTakes(takes) {
+    const id = player.meta.id;
+    const ul = $("#takesList");
+    ul.innerHTML = "";
+    $("#takesEmpty").hidden = takes.length > 0;
+    for (const tk of takes) {
+      const base = `${API}/api/jobs/${id}/recordings/${tk.id}/`;
+      const li = document.createElement("li");
+      const head = document.createElement("div");
+      head.className = "head";
+      const name = document.createElement("input");
+      name.value = tk.name || `${t("rec.take")} ${tk.number}`;
+      name.setAttribute("aria-label", "name");
+      name.onchange = () => api(`/api/jobs/${id}/recordings/${tk.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.value }),
+      }).catch((e) => toast(e.message));
+      const info = document.createElement("span");
+      info.className = "muted small";
+      const when = new Date(tk.created).toLocaleString(lang === "ko" ? "ko-KR" : undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      info.textContent = `${when} · ${fmt(tk.duration)} · ${t("inst." + tk.instrument) || ""} · ${t("rec.from")} ${fmt(tk.start)}`;
+      head.append(name, info);
+      li.appendChild(head);
+      const kinds = ["mix", "mic"].filter((k) => tk.files[k]);
+      const audio = document.createElement("audio");
+      audio.controls = true; audio.preload = "none";
+      audio.src = base + kinds[0];
+      audio.addEventListener("play", pause);  // don't fight the band player
+      li.appendChild(audio);
+      const acts = document.createElement("div");
+      acts.className = "acts";
+      if (kinds.length > 1) {
+        for (const k of kinds) {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "chip"; b.textContent = t("rec." + k);
+          b.setAttribute("aria-pressed", String(k === kinds[0]));
+          b.onclick = () => {
+            acts.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
+            const playing = !audio.paused;
+            audio.src = base + k;
+            if (playing) audio.play().catch(() => {});
+          };
+          acts.appendChild(b);
+        }
+      }
+      for (const k of kinds) {
+        const a = document.createElement("a");
+        a.className = "ghost small btn"; a.href = base + k + "?download=1";
+        a.textContent = t(k === "mix" ? "rec.dlMix" : "rec.dlMic");
+        acts.appendChild(a);
+      }
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "ghost small"; del.textContent = t("delete");
+      del.onclick = async () => {
+        if (!confirm(t("rec.del"))) return;
+        try { await api(`/api/jobs/${id}/recordings/${tk.id}`, { method: "DELETE" }); } catch (e) { toast(e.message); }
+        refreshTakes();
+      };
+      acts.appendChild(del);
+      li.appendChild(acts);
+      ul.appendChild(li);
+    }
+  }
+
+  function setupRecording() {
+    $("#recBtn").onclick = () => (rec.active ? (stopRecording(), pause()) : startRecording());
+    $("#takesBtn").onclick = async () => {
+      const dlg = $("#takesDialog");
+      renderTakes([]);
+      $("#takesEmpty").hidden = true;
+      dlg.showModal();
+      renderTakes(await refreshTakes());
+    };
+    $("#takesDialog").addEventListener("close", () => $("#takesList").querySelectorAll("audio").forEach((a) => a.pause()));
+    updateRecBtn();
+  }
+
   // ------------------------------------------------------------------ routing
   function route() {
     const m = location.hash.match(/^#\/job\/([0-9a-f]+)/);
@@ -727,12 +934,14 @@
     document.querySelectorAll("#partChips .chip").forEach((c) => { c.textContent = t("inst." + c.dataset.inst); });
     if (player.doc) setDoc(player.doc);
     applyVolumes();
+    updateRecBtn();
   };
 
   applyI18n();
   setupHome();
   setupTransport();
   setupEditor();
+  setupRecording();
   window.addEventListener("hashchange", route);
   route();
   requestAnimationFrame(loop);

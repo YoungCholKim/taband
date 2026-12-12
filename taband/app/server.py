@@ -6,6 +6,7 @@ Run with ``python serve.py`` (see README).
 import os
 import tempfile
 from contextlib import asynccontextmanager
+from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,7 +14,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import jobs, separation, transcribe
+from . import jobs, recordings, separation, transcribe
 
 WEB_DIR = os.path.join(jobs.BASE_DIR, "web")
 # Upload size cap. WAV/FLAC files of a few minutes are easily 50-100 MB, so be generous;
@@ -32,6 +33,16 @@ async def lifespan(_app):
 
 app = FastAPI(title="TaBand", version="2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def no_stale_shell(request, call_next):
+    # The UI files change with each update; make browsers revalidate (cheap 304 via ETag)
+    # instead of heuristically reusing an old app.js/index.html.
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 
 def _meta_or_404(job_id):
@@ -156,6 +167,65 @@ def download_tab(job_id: str, instrument: str):
         return jobs.get_tab(job_id, instrument)["text"]
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+
+
+# ---------------------------------------------------------------- recordings
+
+@app.get("/api/jobs/{job_id}/recordings")
+def list_recordings(job_id: str):
+    _ready(job_id)
+    return recordings.list_takes(job_id)
+
+
+@app.post("/api/jobs/{job_id}/recordings")
+def add_recording(job_id: str, mix: Optional[UploadFile] = File(None), mic: Optional[UploadFile] = File(None),
+                  instrument: str = Form(""), start: float = Form(0.0), duration: float = Form(0.0)):
+    _ready(job_id)
+    files = {k: (f.filename, f.file) for k, f in (("mix", mix), ("mic", mic)) if f is not None}
+    if not files:
+        raise HTTPException(400, "no audio")
+    try:
+        return recordings.add_take(job_id, files, instrument, start, duration)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+class TakeIn(BaseModel):
+    name: str
+
+
+@app.patch("/api/jobs/{job_id}/recordings/{take_id}")
+def rename_recording(job_id: str, take_id: str, body: TakeIn):
+    _ready(job_id)
+    try:
+        return recordings.rename_take(job_id, take_id, body.name)
+    except KeyError:
+        raise HTTPException(404, "recording not found")
+
+
+@app.get("/api/jobs/{job_id}/recordings/{take_id}/{kind}")
+def get_recording(job_id: str, take_id: str, kind: str, download: bool = False):
+    _ready(job_id)
+    try:
+        path, meta = recordings.take_file(job_id, take_id, kind)
+    except KeyError:
+        raise HTTPException(404, "recording not found")
+    filename = None
+    if download:
+        song = os.path.splitext(jobs.read_meta(job_id).get("title", "song"))[0]
+        label = meta.get("name") or f"take {meta.get('number', 1)}"
+        filename = f"{song} - {label} ({kind}){os.path.splitext(path)[1]}"
+    return FileResponse(path, filename=filename)
+
+
+@app.delete("/api/jobs/{job_id}/recordings/{take_id}")
+def delete_recording(job_id: str, take_id: str):
+    _ready(job_id)
+    try:
+        recordings.delete_take(job_id, take_id)
+    except KeyError:
+        raise HTTPException(404, "recording not found")
+    return {"ok": True}
 
 
 @app.get("/sw.js")
