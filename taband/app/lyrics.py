@@ -48,7 +48,49 @@ def _model():
         device = os.environ.get("TABAND_DEVICE") or None
         _MODEL = whisper.load_model(WHISPER_MODEL, device=device,
                                     download_root=os.environ.get("TABAND_WHISPER_DIR") or None)
+        _guard_triton()
     return _MODEL
+
+
+def _guard_triton():
+    """On NVIDIA GPUs Whisper times words with Triton kernels, which compile C code and
+    need the Python headers (python3-dev). When that fails Whisper warns and falls back
+    to the CPU - and tries (and prints a compiler error) again for every phrase. Try at
+    most once; after a failure, or with no headers at all, go straight to the CPU path."""
+    import sysconfig
+    import warnings
+
+    import whisper.timing as wt
+
+    orig_median, orig_dtw = wt.median_filter, wt.dtw
+    headers = os.path.exists(os.path.join(sysconfig.get_paths().get("include", ""), "Python.h"))
+    state = {"ok": headers}
+    if not headers:
+        log.info("Python headers not found (install python3-dev for faster lyric timing on GPU); "
+                 "using the CPU path for word timing")
+
+    def guarded(fn, cpu_fn):
+        def call(x, *args):
+            if not state["ok"] or not getattr(x, "is_cuda", False):
+                return cpu_fn(x, *args)
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                out = fn(x, *args)
+            if any("Triton" in str(w.message) for w in caught):
+                state["ok"] = False
+                log.warning("Whisper's GPU timing kernels are unavailable (install python3-dev and "
+                            "the CUDA toolkit to enable them); using the CPU path from now on")
+            return out
+        return call
+
+    def median_cpu(x, width):
+        return orig_median(x.cpu(), width).to(x.device)
+
+    def dtw_cpu(x):
+        return wt.dtw_cpu(x.double().cpu().numpy())
+
+    wt.median_filter = guarded(orig_median, median_cpu)
+    wt.dtw = guarded(orig_dtw, dtw_cpu)
 
 
 _WORDY = re.compile(r"[^\W\d_]", re.UNICODE)  # has at least one letter (drops "30", emoji, "...")

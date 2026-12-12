@@ -177,8 +177,16 @@ def _time_to_step(times, step_times):
 def _notes_basic_pitch(path_wav, step_times, lo, hi):
     """Polyphonic notes (chords) with Spotify's Basic Pitch, quantised to the grid."""
     import librosa
-    from basic_pitch import ICASSP_2022_MODEL_PATH
-    from basic_pitch.inference import predict
+    # basic-pitch logs a warning for every model format it can't load (CoreML, TFLite,
+    # TensorFlow); TaBand uses its ONNX model, so keep those out of the console.
+    root = logging.getLogger()
+    level = root.level
+    root.setLevel(logging.ERROR)
+    try:
+        from basic_pitch import ICASSP_2022_MODEL_PATH
+        from basic_pitch.inference import predict
+    finally:
+        root.setLevel(level)
 
     _, _, note_events = predict(
         path_wav, ICASSP_2022_MODEL_PATH,

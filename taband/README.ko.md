@@ -39,7 +39,7 @@ pip install pywebview                 # 선택: 데스크탑 전용 창
 | [tuttut](https://github.com/natecdr/tuttut) | 실제로 치기 편한 줄·프렛 선택 (HMM) | MIT | 내장 손 위치 탐색 |
 | [Whisper](https://github.com/openai/whisper) | 보컬 음원에서 가사 받아쓰기, 단어 타이밍 → 음표에 매핑 | MIT | 가사 직접 입력 |
 
-가사 설정: `TABAND_WHISPER_MODEL`(기본 `small`; `medium`, `large-v3-turbo`는 노래 인식이 더 정확하지만 느림), `TABAND_WHISPER_LANG`(예: `ko`)으로 언어 고정. 가사 창에서 언어를 골라 다시 받아쓸 수도 있습니다.
+가사 설정: `TABAND_WHISPER_MODEL`(기본 `small`; `medium`, `large-v3-turbo`는 노래 인식이 더 정확하지만 느림), `TABAND_WHISPER_LANG`(예: `ko`)으로 언어 고정. 가사 창에서 언어를 골라 다시 받아쓸 수도 있습니다. NVIDIA GPU에서 Whisper의 빠른 단어 타이밍 계산을 쓰려면 Python 헤더가 필요합니다(`sudo apt install python3-dev`, 또는 쓰는 버전에 맞게 `python3.12-dev`). 없으면 그 단계만 CPU로 조용히 처리합니다.
 
 코드는 내장 크로마 템플릿 + HMM 방식으로 찾습니다(추가 설치 없음).
 

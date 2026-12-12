@@ -39,7 +39,7 @@ pip install pywebview                 # optional: native desktop window
 | [tuttut](https://github.com/natecdr/tuttut) | playable string/fret choice (HMM) | MIT | built-in hand-position search |
 | [Whisper](https://github.com/openai/whisper) | lyrics from the vocal stem, word timing → notes | MIT | type the lyrics yourself |
 
-Lyrics settings: `TABAND_WHISPER_MODEL` (default `small`; `medium` or `large-v3-turbo` are more accurate on singing but slower), `TABAND_WHISPER_LANG` (e.g. `ko`) to force one language. The lyrics window can also re-run recognition with a chosen language.
+Lyrics settings: `TABAND_WHISPER_MODEL` (default `small`; `medium` or `large-v3-turbo` are more accurate on singing but slower), `TABAND_WHISPER_LANG` (e.g. `ko`) to force one language. The lyrics window can also re-run recognition with a chosen language. On NVIDIA GPUs, Whisper's faster word-timing kernels need the Python headers (`sudo apt install python3-dev`, or `python3.12-dev` to match your Python); without them TaBand quietly uses the CPU path for that step.
 
 Chords use a built-in chroma-template + HMM recogniser (no extra download).
 
